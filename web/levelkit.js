@@ -14,6 +14,7 @@ import { makeMouth } from './lipsync.js';
 import { makeFace } from './face-life.js';
 import { makeTalkGesture, analyseUrl } from './talk-gesture.js';
 import { lastVoice, primeVoice, voiceStatus } from './voice-over.js';
+import { subHtml, biHtml, biText, enOf } from './i18n.js';
 
 // [guide-pure-start] 引导层纯函数（不碰 THREE / document / window，可以单独抠出来离线测）
 //   touchText(text, isTouch)：键鼠话术 → 触屏话术。触屏关卡里能看见的只有：左摇杆（推满 = 跑）、「跳」= Space、「攻击」= KeyE、「跳过」= Backspace、右侧滑动转视角
@@ -214,7 +215,7 @@ export function createLevel(api, cfg) {
   L.fgSay = 0; L.bgUntil = 0;   // 前景 say 進行數 / 背景句佔用截止時刻（performance.now）
   L.subBusy = () => L.fgSay > 0 || performance.now() < L.bgUntil;
   function showSub(who, text) {
-    el.sub.innerHTML = who ? `<b style="color:${COLORS[who.replace(/（.*）/, '')] || '#fff'}">${who}</b>${text}` : `<span class="nar">${text}</span>`;
+    el.sub.innerHTML = who ? subHtml(who, text, COLORS[who.replace(/（.*）/, '')] || '#fff') : `<span class="nar">${subHtml('', text)}</span>`;
     el.sub.style.opacity = '1'; el.sub.classList.add('on');   // 呈现：说话人单独一行（小字），正文下方上浮淡入
     return ++subToken;
   }
@@ -227,7 +228,7 @@ export function createLevel(api, cfg) {
   const isTouch = () => document.body.classList.contains('touch');
   const GUIDE = { target: null, stuck: null, after: null, hints: null, st: 0, fired: 0, dist: null, rel: null, on: false, txt: '', deg: NaN, near: null, top: null, topT: 0, touch: null, objHtml: null, hintCur: '', hintHtml: null };
   let objRaw = '', objTag = '目标';
-  const objRender = () => { const tc = isTouch(); el.obj.innerHTML = objRaw ? `<i>${touchText(objTag, tc)}</i>${touchText(objRaw, tc)}` : ''; GUIDE.objHtml = el.obj.innerHTML; GUIDE.topT = 0; };
+  const objRender = () => { const tc = isTouch(); el.obj.innerHTML = objRaw ? `<i>${biText(touchText(objTag, tc))}</i>${biHtml(touchText(objRaw, tc))}` : ''; GUIDE.objHtml = el.obj.innerHTML; GUIDE.topT = 0; };
   const objective = (t, tagOrOpts) => {
     const o = tagOrOpts && typeof tagOrOpts === 'object' ? tagOrOpts : null;
     const tag = o ? (o.tag != null ? o.tag : '目标') : (tagOrOpts === undefined ? '目标' : tagOrOpts);
@@ -239,11 +240,11 @@ export function createLevel(api, cfg) {
   };
   L.objectiveTarget = tg => { GUIDE.target = tg == null ? null : tg; };   // 只设 / 清目标点，不改文字
   // R3：hintFlash 到时后恢复关卡常驻的那句 hint（原来一律清空，取景时的“右键 / C 举相机”被一句临时提示顶掉后就没了）
-  const hintShow = t => { GUIDE.hintCur = t || ''; el.hint.textContent = touchText(t || '', isTouch()); GUIDE.hintHtml = el.hint.textContent; el.hint.style.opacity = t ? '1' : '0'; el.hint.classList.toggle('on', !!t); };   // 触屏换话术；hintBase 存原文，切换触屏后下次显示自动对
+  const hintShow = t => { GUIDE.hintCur = t || ''; el.hint.innerHTML = t ? biHtml(touchText(t, isTouch())) : ''; GUIDE.hintHtml = el.hint.innerHTML; el.hint.style.opacity = t ? '1' : '0'; el.hint.classList.toggle('on', !!t); };   // 触屏换话术；hintBase 存原文，切换触屏后下次显示自动对
   let hintT = 0, hintBase = '';
   const hint = t => { hintBase = t || ''; hintT = 0; hintShow(t); };
   const hintFlash = (t, s = 2.6) => { hintShow(t); hintT = s; };
-  const toast = t => { el.toast.textContent = touchText(t, isTouch()); el.toast.style.opacity = '1'; clearTimeout(toast._t); toast._t = setTimeout(() => { el.toast.style.opacity = '0'; }, 2600); };
+  const toast = t => { el.toast.innerHTML = biHtml(touchText(t, isTouch())); el.toast.style.opacity = '1'; clearTimeout(toast._t); toast._t = setTimeout(() => { el.toast.style.opacity = '0'; }, 2600); };
   function caption(t) {
     el.cap.textContent = ''; el.cap.style.opacity = '1';
     let i = 0; clearInterval(caption._t);
@@ -252,7 +253,7 @@ export function createLevel(api, cfg) {
   const captionOff = () => { clearInterval(caption._t); el.cap.style.opacity = '0'; };
   const letterbox = on => ui.classList.toggle('cine', on);
   const fade = (on, ms = 600) => { el.fade.style.transition = `opacity ${ms}ms`; el.fade.style.opacity = on ? '1' : '0'; };
-  function card(c1, c2, c3) { $('.c1').textContent = c1 || ''; $('.c2').textContent = c2 || ''; $('.c3').textContent = c3 || ''; el.card.style.opacity = '1';
+  function card(c1, c2, c3) { $('.c1').innerHTML = c1 ? biHtml(c1) : ''; $('.c2').innerHTML = c2 ? biHtml(c2) : ''; $('.c3').innerHTML = c3 ? biHtml(c3) : ''; el.card.style.opacity = '1';
     // 录制修复：标题卡按墙钟自动收起。game.js 的 dt 上限 0.05，低帧时游戏时间比墙钟慢最多 20 倍，m01 / m03 / m04 靠第一个 shot 结束再 cardOff 会残留几十秒；
     //   4.4 s 比最长的开场 shot（m04 4.2 s）长，正常帧率下仍由原来的 cardOff / setTimeout 先收；token：旧定时器不会关掉后来的新卡
     const tk = card._k = (card._k || 0) + 1; clearTimeout(card._t); card._t = setTimeout(() => { if (card._k === tk) el.card.style.opacity = '0'; }, 4400);

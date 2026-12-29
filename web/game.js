@@ -19,6 +19,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from './vendor/addons/utils/SkeletonUtils.js';
 import * as physics from './physics.js';
+import { biHtml, biText, enOf } from './i18n.js';
 import { createForestAtmosphere } from './forest-atmosphere.js';
 import { R15_ON, R15U, R15T, R15_TREE_STATS, hookR15Trees, applyR15TreeEmissive, hookR15Crowd, r15CrowdLife } from './r15-look.js';   // R15 (brief_r15)
 import { R16_ON, R16U, R16_DBG } from './r16-look.js';   // R16 (brief_r16): ?r16=0 / hkR16(0) = R15b; R16 only acts while R15 is on
@@ -631,7 +632,7 @@ async function boot() {
     // core：只载序章演员（?act1= 直接进关卡要所有人，全载）；世界几何交给 buildWorldInBackground
     statusEl.textContent = '载入真人角色…';
     await loadScans(qs.get('act1') ? null : PROLOGUE_SCANS);
-    statusEl.textContent = '就绪 — 点击开始';
+    statusEl.textContent = '就绪 — 点击开始 Ready — Click to Start';
     return;
   }
   await buildWorld(false);
@@ -927,7 +928,7 @@ async function buildWorld(bg) {
   await breathe();
   spawnNPCs(6);
   updateHpBar();
-  setStatus('就绪 — 点击开始');
+  setStatus('就绪 — 点击开始 Ready — Click to Start');
   log(`世界载入：${data.cols}×${data.rows} 格 / ${data.buildings.length} 栋建筑 / ${data.roadCount || data.roads.length} 条道路格`);
   // 后台建世界期间 switchHero 过（序章 / 关卡退出）：spawnPlayer 把位置放回了地图起点，补挪到主角家
   if (pendingHome) { pendingHome = null; if (HEROES[story.hero]) teleportHome(story.hero); }
@@ -5549,7 +5550,7 @@ function toggleUpsideDown() {
   applyPalette(state.upsideDown ? UD : (state.night ? nightPal() : DAY));
   log(state.upsideDown ? '进入 上下颠倒世界' : '返回 霍金斯', 'warn');
   document.getElementById('mode').textContent =
-    (state.upsideDown ? '颠倒世界' : (state.night ? '夜晚' : '白昼'));
+    (state.upsideDown ? '颠倒世界 Upside Down' : (state.night ? '夜晚 Night' : '白昼 Day'));
 }
 
 function nightPal() {
@@ -5561,7 +5562,7 @@ function toggleNight() {
   if (!state.upsideDown) applyPalette(state.night ? nightPal() : DAY);
   log(state.night ? '夜幕降临' : '天亮了');
   document.getElementById('mode').textContent =
-    (state.upsideDown ? '颠倒世界' : (state.night ? '夜晚' : '白昼'));
+    (state.upsideDown ? '颠倒世界 Upside Down' : (state.night ? '夜晚 Night' : '白昼 Day'));
 }
 
 // =========================================================================
@@ -5693,24 +5694,24 @@ function refreshObjective() {
   const armed = story.marker && story.marker.missionId ? missionById(story.marker.missionId) : null;
   if (armed) {
     questEl.classList.add('on');
-    questChEl.textContent = armed.act;
-    questObjEl.textContent = armed.objective;
+    questChEl.innerHTML = biHtml(armed.act);
+    questObjEl.innerHTML = biHtml(armed.objective);
     return;
   }
   const avail = availableMissions(story.done);
   const nm = nextMission(story.done);
   if (avail.length > 1) {
     questEl.classList.add('on');
-    questChEl.textContent = '自由活动';
-    questObjEl.textContent = `${avail.length} 个任务可接 · 按 Z 在地图上选一个`;
+    questChEl.textContent = '自由活动 Free Roam';
+    questObjEl.innerHTML = `${avail.length} 个任务可接 · 按 Z 在地图上选一个<span style="display:block;font-size:.85em;color:#9fb6c6">${avail.length} missions available · Press Z to pick one on the map</span>`;
   } else if (avail.length === 1) {
     questEl.classList.add('on');
-    questChEl.textContent = avail[0].act;
-    questObjEl.textContent = `${avail[0].objective} — 按 Z 标记`;
+    questChEl.innerHTML = biHtml(avail[0].act);
+    questObjEl.innerHTML = biHtml(avail[0].objective) + '<span style="display:block;font-size:.85em;color:#9fb6c6">Press Z to mark</span>';
   } else if (!nm) {
     questEl.classList.add('on');
-    questChEl.textContent = '第一季 · 已完结';
-    questObjEl.textContent = '自由活动 —— 在霍金斯随便逛逛';
+    questChEl.textContent = '第一季 · 已完结 Season 1 · Complete';
+    questObjEl.innerHTML = biHtml('自由活动 —— 在霍金斯随便逛逛');
   }
 }
 
@@ -6013,7 +6014,7 @@ async function playChapter(ch) {
     subNameEl.style.color = s.who === heroName ? HEROES[story.hero].color : '#e8b06a';
     subTextEl.textContent = s.text;
     subtitleEl.classList.add('on');
-    promptEl.innerHTML = '<kbd>空格</kbd> 或点击继续';
+    promptEl.innerHTML = '<kbd>空格 Space</kbd> 或点击继续 / Click to continue';
     promptEl.classList.add('on');
 
     // Lips and hands. Whoever is captioned is the one who moves: the player
@@ -6397,7 +6398,7 @@ function updateHUD(dt) {
     actEl.textContent = actor ? 1 : 0;
   }
   coordsEl.textContent = `x ${state.pos.x.toFixed(0)}  z ${state.pos.z.toFixed(0)}`;
-  areaEl.textContent = areaName();
+  areaEl.innerHTML = biHtml(areaName());
 }
 
 // =========================================================================
@@ -7147,14 +7148,14 @@ startEl.addEventListener('click', () => {
   document.head.appendChild(css);
   const box = document.createElement('div');
   box.id = 'devBox';
-  box.innerHTML = '<div class="dvT">开发者模式</div>' +
+  box.innerHTML = '<div class="dvT">开发者模式 Dev Mode</div>' +
     '<input id="devInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入作弊码">' +
     '<div id="devMsg">输入作弊码后回车</div>' +
     '<div class="dvRow"><div class="dvB" id="devOk">确定</div><div class="dvB" id="devClose">关闭</div></div>';
   document.body.appendChild(box);
   const badge = document.createElement('div'); badge.id = 'devBadge'; badge.textContent = 'DEV · 沙盒';
   document.body.appendChild(badge);
-  const btn = document.createElement('div'); btn.id = 'devBtn'; btn.textContent = '开发者模式';
+  const btn = document.createElement('div'); btn.id = 'devBtn'; btn.textContent = '开发者模式 Dev Mode';
   const chap = document.getElementById('chapterBtn');
   if (chap && chap.parentNode) chap.parentNode.insertBefore(btn, chap.nextSibling);
   const input = box.querySelector('#devInput'), msg = box.querySelector('#devMsg');
@@ -7439,14 +7440,14 @@ function renderChapterList() {
   const doneN = story.done.size;
   const head = document.createElement('div');
   head.className = 'act';
-  head.innerHTML = `<span class="ttl">第一季</span><span class="meta">${doneN} / ${total} 完成</span>`;
+  head.innerHTML = `<span class="ttl">第一季 Season 1</span><span class="meta">${doneN} / ${total} 完成 Done</span>`;
   chapterListEl.appendChild(head);
   for (const act of ACTS) {
     const list = MISSIONS.filter(m => m.act === act);
     const actDone = list.filter(m => story.done.has(m.id)).length;
     const h = document.createElement('div');
     h.className = 'act';
-    h.innerHTML = `<span class="ttl">${act}</span><span class="meta">${actDone} / ${list.length}</span>`;
+    h.innerHTML = `<span class="ttl">${biHtml(act)}</span><span class="meta">${actDone} / ${list.length}</span>`;
     chapterListEl.appendChild(h);
     for (const c of list) {
       const done = story.done.has(c.id);
@@ -7454,14 +7455,14 @@ function renderChapterList() {
       const row = document.createElement('div');
       row.className = 'row' + (done ? ' done' : '') + (open ? ' open' : '');
       row.innerHTML = `<span class="num">${c.id.slice(1)}</span>`
-        + `<span class="ttl">${c.title}</span>`
-        + `<span class="meta">${done ? '已完成 · 重玩'
-            : open ? `主角 ${HEROES[c.hero] ? HEROES[c.hero].name : '—'}`
-            : '未解锁'}</span>`;
+        + `<span class="ttl">${biHtml(c.title)}</span>`
+        + `<span class="meta">${done ? '已完成 · 重玩 Done · Replay'
+            : open ? `主角 ${HEROES[c.hero] ? biText(HEROES[c.hero].name) : '—'}`
+            : '未解锁 Locked'}</span>`;
       if (c.prologue) {
         // 序章随时可以重玩（不管完成没有）
         row.className = 'row open' + (done ? ' done' : '');
-        row.querySelector('.meta').textContent = done ? '已完成 · 重玩' : '主角 十一';
+        row.querySelector('.meta').textContent = done ? '已完成 · 重玩 Done · Replay' : '主角 十一 Eleven';
         row.addEventListener('click', () => { closeChapters(); if (!started) { started = true; startEl.classList.add('hidden'); state.running = true; } startPrologue(); });
       } else if (open) {
         row.addEventListener('click', () => {
@@ -7657,7 +7658,7 @@ boot().then(async () => {
   if (!willSkipWorld) {
     statusEl.textContent = '编译着色器…';
     await warmHawkinsShaders();
-    statusEl.textContent = '就绪 — 点击开始';
+    statusEl.textContent = '就绪 — 点击开始 Ready — Click to Start';
   }
   bootReady = true;
   bootMark('coreReady', 'coreMs');

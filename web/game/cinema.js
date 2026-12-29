@@ -7,6 +7,7 @@
 // ===========================================================================
 
 const NARRATOR = 'narrator';
+import { enOf, whoBi, biHtml, biText } from '../i18n.js';
 
 export class Cinema {
   constructor(root = document) {
@@ -66,9 +67,9 @@ export class Cinema {
   subtitle(speakerName, color, text, { narr = false, hold = 0 } = {}) {
     this.subEl.classList.add('on');
     this.subEl.classList.toggle('narr', narr);
-    this.subName.textContent = narr ? '' : speakerName;
+    this.subName.textContent = narr ? '' : whoBi(speakerName);
     this.subName.style.color = color || '#f0d8a8';
-    this.subText.textContent = text;
+    this.subText.innerHTML = biHtml(text);
     clearTimeout(this._subTimer);
     if (hold > 0) this._subTimer = setTimeout(() => this.hideSubtitle(), hold * 1000);
   }
@@ -94,9 +95,9 @@ export class Cinema {
   showTitle(chapterLine, sceneTitle, place, ms = 3400) {
     this._titleTimers.forEach(clearTimeout);
     this._titleTimers = [];
-    this.tcCh.textContent = chapterLine || '';
-    this.tcSc.textContent = sceneTitle || '';
-    this.tcPl.textContent = place || '';
+    this.tcCh.innerHTML = chapterLine ? biHtml(chapterLine) : '';
+    this.tcSc.innerHTML = sceneTitle ? biHtml(sceneTitle) : '';
+    this.tcPl.innerHTML = place ? biHtml(place) : '';
     this.titleEl.classList.add('on');
     this._titleTimers.push(setTimeout(() => this.titleEl.classList.remove('on'), ms));
   }
@@ -109,14 +110,14 @@ export class Cinema {
 
   prompt(text) {
     if (!text) { this.promptEl.classList.remove('on'); return; }
-    this.promptEl.innerHTML = text;
+    this.promptEl.innerHTML = biHtml(text);
     this.promptEl.classList.add('on');
   }
 
   setQuest(chapter, objective, distance) {
     if (!objective) { this.questEl.classList.remove('on'); return; }
-    this.questCh.textContent = chapter || '';
-    this.questObj.textContent = objective;
+    this.questCh.innerHTML = chapter ? biHtml(chapter) : '';
+    this.questObj.innerHTML = biHtml(objective);
     this.questDist.textContent = distance || '';
     this.questEl.classList.add('on');
   }
@@ -126,7 +127,7 @@ export class Cinema {
     for (const ch of chapters) {
       const row = document.createElement('div');
       row.className = 'row' + (progress.completed.includes(ch.id) ? ' done' : '');
-      row.innerHTML = `<div class="num">第 ${ch.num} 章</div><div class="ttl">${ch.title}</div>`
+      row.innerHTML = `<div class="num">第 ${ch.num} 章 Ch.${ch.num}</div><div class="ttl">${biHtml(ch.title)}</div>`
         + `<div class="meta">${ch.scenes.length} 场${progress.completed.includes(ch.id) ? ' · 已完成' : ''}</div>`;
       row.addEventListener('click', () => onPick(ch));
       this.chapterList.appendChild(row);
@@ -137,8 +138,8 @@ export class Cinema {
   closeChapters() { this.chapters.classList.remove('on'); }
 
   showEnd(title, text, onAgain) {
-    this.endTitle.textContent = title || '故事到此结束';
-    this.endText.textContent = text || '';
+    this.endTitle.innerHTML = biHtml(title || '故事到此结束');
+    this.endText.innerHTML = text ? biHtml(text) : '';
     this.endEl.classList.add('on');
     this.endAgain.onclick = () => { this.endEl.classList.remove('on'); onAgain?.(); };
   }

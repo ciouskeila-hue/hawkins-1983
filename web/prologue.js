@@ -18,6 +18,7 @@ import { createPrologueAudio } from './prologue-audio.js';
 import { prepareBake } from './prologue-bake.js';
 import { warmShaders } from './shader-warm.js';
 import { makeFace } from './face-life.js';
+import { subHtml, biHtml, biText, enOf } from './i18n.js';
 import { makeMouth } from './lipsync.js';
 import { playVoice, stopVoice, preloadVoice } from './voice-over.js';
 preloadVoice();
@@ -149,13 +150,13 @@ export function createPrologue(api) {
   const COLORS = { '十一': '#ffb0a6', '布伦纳': '#c9d7ff', '值班技师': '#bfe6c8', '押送员': '#f1d9a4', '清运员': '#e6d0f0', '电台': '#9fc4c4' };
   let subUntil = 0, subAdvance = null;
   function showSub(who, text) {
-    el.sub.innerHTML = who ? `<b style="color:${COLORS[who.replace(/（.*）/, '')] || '#fff'}">${who}</b>${text}` : text;
+    el.sub.innerHTML = subHtml(who, text, COLORS[(who||'').replace(/（.*）/, '')] || '#fff');
     el.sub.style.opacity = '1';
   }
   function hideSub() { el.sub.style.opacity = '0'; }
-  function objective(t, tag = '目标') { if (!t) setWP(null); el.obj.innerHTML = t ? `<i>${tag}</i>${t}` : ''; el.obj.style.opacity = t ? '1' : '0'; }
-  function hint(t) { el.hint.textContent = t || ''; el.hint.style.opacity = t ? '1' : '0'; }
-  function toast(t) { el.toast.textContent = String(t || '').replace(/^\s*▸\s*/, ''); el.toast.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.toast.classList.remove('on'), 2600); }
+  function objective(t, tag = '目标') { if (!t) setWP(null); el.obj.innerHTML = t ? `<i>${biText(tag)}</i>${biHtml(t)}` : ''; el.obj.style.opacity = t ? '1' : '0'; }
+  function hint(t) { el.hint.innerHTML = t ? biHtml(t) : ''; el.hint.style.opacity = t ? '1' : '0'; }
+  function toast(t) { el.toast.innerHTML = biHtml(String(t || '').replace(/^\s*▸\s*/, '')); el.toast.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.toast.classList.remove('on'), 2600); }
   function caption(t) {
     el.cap.textContent = ''; el.cap.style.opacity = '1';
     let i = 0; clearInterval(caption._t); clearTimeout(caption._h);

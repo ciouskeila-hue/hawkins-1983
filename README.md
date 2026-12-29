@@ -5,7 +5,7 @@ A free, non-commercial fan game inspired by *Stranger Things* Season 1, built wi
 
 一款免费非商业同人游戏，灵感来自《怪奇物语》第一季，用 **Three.js + Rapier 物理** 打造，纯浏览器运行，免下载免安装。第三人称探索 1983 年的霍金斯：惠勒家地下室的龙与地下城、乔伊斯家、霍普的警局、霍金斯实验室、米尔克伍德森林。
 
-**▶ Play the demo / 在线试玩:** https://ciouskeila-hue.github.io/gta-stranger-things/
+**▶ Play the demo / 在线试玩:** https://ciouskeila-hue.github.io/hawkins-1983/
 
 > Hosted on GitHub Pages, deployed automatically from this repo's `web/` folder — always the latest build, bilingual subtitles included.
 > 由 GitHub Pages 托管，从本仓库 `web/` 自动部署，始终是最新版（含中英双语字幕）。
@@ -36,8 +36,8 @@ Follow the on-screen objective (shown in Chinese + English). Dialogue advances w
 No build step. You just need Node.js:
 
 ```bash
-git clone https://github.com/ciouskeila-hue/gta-stranger-things.git
-cd gta-stranger-things
+git clone https://github.com/ciouskeila-hue/hawkins-1983.git
+cd hawkins-1983
 node serve.js 8080
 # open http://localhost:8080
 ```

@@ -5,10 +5,10 @@ A free, non-commercial fan game inspired by *Stranger Things* Season 1, built wi
 
 一款免费非商业同人游戏，灵感来自《怪奇物语》第一季，用 **Three.js + Rapier 物理** 打造，纯浏览器运行，免下载免安装。第三人称探索 1983 年的霍金斯：惠勒家地下室的龙与地下城、乔伊斯家、霍普的警局、霍金斯实验室、米尔克伍德森林。
 
-**▶ Play the demo / 在线试玩:** https://gta-stranger-things.pages.dev
+**▶ Play the demo / 在线试玩:** https://ciouskeila-hue.github.io/gta-stranger-things/
 
-> Note: the hosted demo may lag behind this repo. For the newest build (including bilingual subtitles), run it locally — see below.
-> 注：线上 demo 可能落后于仓库版本。最新版（含中英双语字幕）请本地运行，见下。
+> Hosted on GitHub Pages, deployed automatically from this repo's `web/` folder — always the latest build, bilingual subtitles included.
+> 由 GitHub Pages 托管，从本仓库 `web/` 自动部署，始终是最新版（含中英双语字幕）。
 
 ## Status / 进度
 

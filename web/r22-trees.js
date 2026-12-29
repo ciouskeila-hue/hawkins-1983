@@ -114,9 +114,10 @@ export function leafAtlas() {
     }
     g.restore();
   }
-  const img = g.getImageData(0, 0, S, S), d = img.data;
-  for (let k = 0; k < d.length; k += 4) if (d[k + 3] < 10) { d[k] = 40; d[k + 1] = 60; d[k + 2] = 26; }   // mip bleed = dark green, not black
-  const tex = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+  // CanvasTexture, NOT getImageData+DataTexture: anti-fingerprint browsers (Camoufox /
+  // resistFingerprinting) block canvas extraction and return blank data, which turned
+  // every leaf card into an opaque square (2026-12-29 ugly-tree regression in shots).
+  const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.flipY = false;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 4;
   tex.needsUpdate = true;

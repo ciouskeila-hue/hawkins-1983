@@ -279,6 +279,7 @@ export function installR20({ scene, sunDir, surfaceY, buildings = () => [], tree
       if (d > RING) continue;
       const density = d < 9 ? 1 : d < 18 ? 0.55 : 0.28;      // detail grading with distance
       const lawn = lawnAt ? lawnAt(wx, wz) : 0.5;
+      if (lawnAt && lawn <= 0.05) continue;   // paved road / sidewalk / driveway: no scatter
       for (let s = 0; s < 3; s++) {
         const h = hash2(ix, iz, s * 13 + 1);
         if (h > density * 0.62) continue;

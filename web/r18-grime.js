@@ -740,7 +740,7 @@ export function installR18(o = {}) {
         if (inside(jx, jz, 0.1)) continue;
         put('leaf', jx, jz, lw ? 0.02 : 0.03, H(ix, iz, 27 + j) * TAU, 0.8 + 0.6 * H(ix, iz, 30 + j), 1, (H(ix, iz, 33 + j) - 0.5) * 0.12, (H(ix, iz, 36 + j) - 0.5) * 0.12, leafTint(H(ix, iz, 39 + j)));
       }
-      if (!lw && H(ix, iz, 61) < (edge ? (K ? 0.80 : 0.55) : (K ? 0.16 : 0.05))) {
+      if (!lw && lawnAt && cover(x, z) > 0.2 && H(ix, iz, 61) < (edge ? (K ? 0.80 : 0.55) : (K ? 0.16 : 0.05))) {
         const g = GRAVEL_PAL[Math.floor(H(ix, iz, 62) * GRAVEL_PAL.length)];
         put('gravel', x + (H(ix, iz, 63) - 0.5) * 0.8, z + (H(ix, iz, 64) - 0.5) * 0.8, 0.02, H(ix, iz, 65) * TAU, 0.8 + 0.6 * H(ix, iz, 66), 1, 0, 0, col.copy(g).multiplyScalar(K ? 1.18 : 1));
       }

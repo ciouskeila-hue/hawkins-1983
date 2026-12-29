@@ -513,6 +513,7 @@ export function installR21({ scene, sunDir, surfaceY, buildings = () => [], tree
         if (d > RING) continue;
         const density = d < 9 ? 1 : d < 18 ? 0.55 : 0.28;
         const lawn = lawnAt ? lawnAt(wx, wz) : 0.5;
+        if (lawnAt && lawn <= 0.05) continue;   // paved road / sidewalk / driveway: no scatter
         for (let s = 0; s < 3; s++) {
           if (hash2(ix, iz, s * 17 + 301) > density * 0.6) continue;
           const jx = wx + hash2(ix, iz, s + 311) * cell, jz = wz + hash2(ix, iz, s + 321) * cell;

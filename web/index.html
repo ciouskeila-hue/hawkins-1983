@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>霍金斯1983 Hawkins 1983 — 1983小镇超自然悬疑开放世界</title>
-<meta name="description" content="1983 small-town supernatural mystery — an open-world browser game. 1983年小镇失踪案，超自然悬疑开放世界浏览器游戏，中英双语。">
+<meta name="description" content="1983 small-town supernatural mystery — an open-world browser game by l0veyou.com. 1983年小镇失踪案，超自然悬疑开放世界浏览器游戏，中英双语。">
+<meta name="author" content="l0veyou.com">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{width:100%;height:100%;overflow:hidden;background:#05070a;
@@ -195,6 +196,22 @@
 
   /* the world map sits above the HUD, so the HUD must not bleed through it */
   #mapview{background:#03060a}
+
+  /* ---------- l0veyou watermark ---------- */
+  .l0v{color:#ff8a7a;text-decoration:none;font-weight:700;letter-spacing:1px}
+  .l0v:hover{color:#ffb3a7;text-decoration:underline}
+  #wm-hud{position:fixed;top:14px;right:16px;z-index:15;font-size:15px;pointer-events:auto;
+    background:rgba(8,12,18,.55);border:1px solid rgba(255,138,122,.35);border-radius:99px;
+    padding:4px 14px;text-shadow:0 1px 6px rgba(0,0,0,.9);backdrop-filter:blur(5px)}
+  #wm-hud small{color:#c9d3dc;font-weight:400;font-size:11px;letter-spacing:2px;margin-right:6px}
+  body.cinema #wm-hud{opacity:.6}
+  #wm-title{display:inline-block;margin:-12px 0 20px;font-size:15px;letter-spacing:3px;
+    border:1px solid rgba(255,138,122,.45);border-radius:99px;padding:6px 20px;
+    background:rgba(232,53,42,.10)}
+  #wm-title small{color:#9db2c4;font-weight:400;letter-spacing:2px;margin-right:8px}
+  #wm-corner{position:absolute;right:18px;bottom:14px;font-size:13px;opacity:.85}
+  #wm-load{margin-top:10px;font-size:13px;letter-spacing:2px;color:#9db2c4}
+  .wm-foot{margin-top:16px;font-size:12.5px;letter-spacing:2px;color:#7d90a1;text-align:center}
 </style>
 </head>
 <body>
@@ -218,9 +235,12 @@
   <div id="log"></div>
 </div>
 
+<a id="wm-hud" class="l0v" href="https://l0veyou.com" target="_blank" rel="noopener"><small>by</small>l0veyou.com</a>
+
 <div id="mapview" class="hidden">
   <canvas id="mapc" width="1176" height="672"></canvas>
   <div id="maplabel">霍金斯 Hawkins · 第一季 Season 1</div>
+  <a class="l0v" style="position:absolute;right:20px;bottom:22px;font-size:14px" href="https://l0veyou.com" target="_blank" rel="noopener" onclick="event.stopPropagation()">l0veyou.com</a>
   <div id="maphint">点击空白处任意打点 · 走近标记即触发任务 · Z / Esc 关闭<br>Click to place a marker · Walk to it to start · Z / Esc to close</div>
 </div>
 
@@ -256,6 +276,7 @@
     <div class="hint">选择一章可重新观看它的过场，进度会自动保存<br>Pick a chapter to replay its cutscenes. Progress saves automatically.</div>
     <div id="chapterList"></div>
     <div id="chapterClose">返回游戏 Back</div>
+    <div class="wm-foot">A <a class="l0v" href="https://l0veyou.com" target="_blank" rel="noopener">l0veyou.com</a> game</div>
   </div>
 </div>
 
@@ -264,6 +285,7 @@
     <div id="endTitle">故事到此结束 The End</div>
     <div id="endText"></div>
     <div id="endAgain">重新开始 Restart</div>
+    <div class="wm-foot" style="margin-top:22px">Thanks for playing — <a class="l0v" href="https://l0veyou.com" target="_blank" rel="noopener">l0veyou.com</a></div>
   </div>
 </div>
 
@@ -271,6 +293,7 @@
   <div id="startbox">
     <div id="title">霍金斯</div><div style="font-size:20px;letter-spacing:12px;color:#9db2c4;margin-bottom:6px">HAWKINS</div>
     <div id="sub">1983小镇失踪案 · 中英双语 · 三维开放世界<br>A 1983 Small-Town Mystery · Bilingual ZH/EN · 3D Open World</div>
+    <a id="wm-title" class="l0v" href="https://l0veyou.com" target="_blank" rel="noopener" onclick="event.stopPropagation()"><small>by</small>l0veyou.com</a>
     <div id="keys">
       <span>W A S D</span><span>移动 Move</span>
       <span>鼠标 Mouse</span><span>视角 Look</span>
@@ -297,7 +320,9 @@
     <div id="continueBtn" style="display:none">继续游戏 Continue</div>
     <div id="chapterBtn">章节选择 Chapters</div>
     <div id="status">正在载入霍金斯… Loading Hawkins…</div>
+    <div id="wm-load">A <a class="l0v" href="https://l0veyou.com" target="_blank" rel="noopener" onclick="event.stopPropagation()">l0veyou.com</a> game · free AI images &amp; video at l0veyou.com</div>
   </div>
+  <a id="wm-corner" class="l0v" href="https://l0veyou.com" target="_blank" rel="noopener" onclick="event.stopPropagation()">l0veyou.com</a>
 </div>
 
 <link rel="icon" href="data:,">

@@ -1,11 +1,13 @@
 # Hawkins 1983 — an open-world browser game
 # 霍金斯1983 — 浏览器开放世界大游戏
 
+### 🎮 A [l0veyou.com](https://l0veyou.com) game — by [l0veyou](https://l0veyou.com)
+
 A free, non-commercial open-world game set in a small American town in 1983 — a boy goes missing, lights flicker, and something is very wrong beneath the surface. Built with **Three.js + Rapier physics**, it runs entirely in the browser — no download, no install. Explore the whole town in third person: a basement tabletop-game night, a worried mother's house, the police station, a secretive national laboratory, and the dark woods at the edge of town.
 
 一款免费非商业开放世界大游戏：1983年，美国小镇，一个男孩失踪，灯光无故闪烁，平静表面下藏着超自然事件。用 **Three.js + Rapier 物理** 打造，纯浏览器运行，免下载免安装。第三人称探索整个小镇：地下室的桌游之夜、焦急母亲的家、警局、神秘的国家实验室、镇边幽暗的森林。
 
-**▶ Play the demo / 在线试玩:** https://ciouskeila-hue.github.io/hawkins-1983/
+**▶ Play the demo / 在线试玩:** https://ciouskeila-hue.github.io/hawkins-1983/  ·  **More from the maker:** [l0veyou.com](https://l0veyou.com) — free AI image & video generation, no login needed.
 
 > Hosted on GitHub Pages, deployed automatically from this repo's `web/` folder — always the latest build, bilingual subtitles included.
 > 由 GitHub Pages 托管，从本仓库 `web/` 自动部署，始终是最新版（含中英双语字幕）。
@@ -78,3 +80,11 @@ How / 方式：
 Non-commercial fan-made project, not affiliated with any TV network or streaming service. All referenced rights belong to their respective owners.
 
 非商业同人作品，与任何电视台/流媒体无关，相关权利归原权利方所有。
+
+---
+
+## Made by l0veyou / 出品
+
+This game is made by **[l0veyou.com](https://l0veyou.com)** — free, unlimited AI image generation in your browser (no login), plus AI video. Come say hi: https://l0veyou.com
+
+本游戏由 **[l0veyou.com](https://l0veyou.com)** 出品——浏览器里免费无限 AI 生图（免登录），还有 AI 视频。欢迎来玩：https://l0veyou.com

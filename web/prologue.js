@@ -97,6 +97,10 @@ export function createPrologue(api) {
     timers: [], conds: [], tweens: [], shots: null, shake: 0, log: [],
   };
   window.__pro = P;
+  // 三轮性能量测：renderer.info 被后期全屏 pass 重置（旧量测恒为 1），改场景遍历数可见 mesh（≈draw call，instanced 算 1）
+  P.drawCalls = () => { let n = 0, tri = 0; if (P.scene) P.scene.traverse(o => { if (!o.visible) return; for (let q = o.parent; q; q = q.parent) if (!q.visible) return;
+    if (o.isMesh || o.isLineSegments || o.isPoints) { n++; const g = o.geometry; if (g) tri += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } });
+    return { calls: n, tris: Math.round(tri) }; };
   // 启动分段计时（ms）：建场景 / 合并烘焙网格 / 套光照贴图 / 编着色器
   const TM = P.timing = {}; let _tm = performance.now();
   const tmark = k => { const n = performance.now(); TM[k] = Math.round(n - _tm); _tm = n; };
@@ -351,6 +355,7 @@ export function createPrologue(api) {
         this.root.rotation.y += d * Math.min(1, dt * 6);
       }
       this.pos.y += (groundY(this.pos.x, this.pos.z) - this.pos.y) * Math.min(1, dt * 12);
+      if (this.speed > 0.15 && !this.tk) this.pos.y += Math.abs(Math.sin((this._bobT = (this._bobT || 0) + dt * (3.4 + this.speed * 2.4)))) * 0.016 * Math.min(1, this.speed / 1.3);   // 三轮：走路上下起伏，不再滑行
       // batch2：步态速度跟实际位移走（转身时不在原地空走、到点后不多迈 0.3 s 的「跑步机」步子）；不是 walkTo 推的就照旧用 this.speed
       if (mv >= 0 || this.npcV) { this.npcV = (this.npcV || 0) + (Math.max(mv, 0) - (this.npcV || 0)) * Math.min(1, dt * 10); if (mv < 0 && this.npcV < 0.02) this.npcV = 0; }
       const locoS = mv >= 0 || this.npcV ? this.npcV : this.speed;
@@ -451,7 +456,7 @@ export function createPrologue(api) {
         if (/Mouth|EyeSocket/.test(n)) { m.roughness = 0.45; m.envMapIntensity = 0.25; return m; }
         if (n === 'eleven_gown') {
           const p = toPhysical(m);
-          p.color.setRGB(0.80, 0.85, 0.95);            // 奶油黄 → 冷灰蓝白（乘贴图）
+          p.color.setRGB(0.88, 0.89, 0.93);            // 三轮：二轮冷灰蓝过头像蓝裙子，收回近白带一点冷（乘贴图）
           p.roughness = 0.97; p.envMapIntensity = 0.16; p.specularIntensity = 0.35;
           p.sheen = 0.65; p.sheenRoughness = 0.55; p.sheenColor.setHex(0xb9c8dc);   // 布料逆光绒边，替掉塑料高光
           weave(p, 16, 0.4); albedoGrade(p, 'gown');
@@ -460,13 +465,14 @@ export function createPrologue(api) {
         if (n === 'eleven_skin' || /^tripo_material/.test(n)) {   // 十一皮肤 / 布伦纳头+手
           const p = toPhysical(m);
           p.color.setRGB(0.97, 0.92, 0.90);
-          p.roughness = 0.68; p.envMapIntensity = 0.3; p.specularIntensity = 0.5;
+          p.roughness = 0.62; p.envMapIntensity = 0.34; p.specularIntensity = 0.55;
           p.sheen = 0.3; p.sheenRoughness = 0.5; p.sheenColor.setHex(0xd8a08c);
+          weave(p, 28, 0.1);   // 三轮：皮肤细纹法线，近景脸/手不再光滑塑料
           if (n === 'eleven_skin') CHAR.skin = p;
           return p;
         }
         if (n === 'eleven_head') {                     // 寸头：别成油亮黑块，也别死灰
-          m.color.setRGB(0.94, 0.92, 0.92); m.roughness = 0.8; m.envMapIntensity = 0.28;
+          m.color.setRGB(0.72, 0.66, 0.6); m.roughness = 0.92; m.envMapIntensity = 0.16;   // 三轮：寸头深棕哑光，不再灰白头盔
           if (m.normalScale) m.normalScale.set(0.7, 0.7);
           return m;
         }
@@ -510,7 +516,7 @@ export function createPrologue(api) {
   const _lat = new THREE.Vector3(), _fwd = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   let lifeT = 0;
   for (const [i, a] of cast.entries()) {
-    a._lifePh = i * 1.93 + 0.7;
+    a._lifePh = i * 1.93 + 0.7; a._droop = [0.012, -0.02, 0.026, -0.014, 0.02][i] || 0; a._lean = [0.01, -0.016, 0.008, 0.02, -0.012][i] || 0;
     a._fingers = [];
     if (a.ok && a.model) a.model.traverse(o => { if (o.isBone && /(Hand(Index|Middle|Ring|Pinky|Thumb)[123]|(index|middle|ring|pinky|thumb)_0[123]_)/.test(o.name)) a._fingers.push(o); });
   }
@@ -526,22 +532,28 @@ export function createPrologue(api) {
       _lat.set(Math.cos(yaw), 0, -Math.sin(yaw)); _fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
       const br = Math.sin(t * 1.85 + ph);                              // 呼吸 ~0.3Hz
       const B = a.bones;
-      rotBoneWorld(B.chest, _lat, br * 0.024 * idleK + Math.sin(t * (3.4 + spd * 2.4) + ph) * 0.012 * moveK);
-      rotBoneWorld(B.spine, _lat, -br * 0.012 * idleK);
-      rotBoneWorld(B.shoulderL, _lat, br * 0.03 * idleK);
-      rotBoneWorld(B.shoulderR, _lat, br * 0.03 * idleK);
+      rotBoneWorld(B.chest, _lat, br * 0.036 * idleK + Math.sin(t * (3.4 + spd * 2.4) + ph) * 0.02 * moveK + moveK * 0.045);   // 三轮：呼吸加量+走路前倾
+      rotBoneWorld(B.chest, _fwd, Math.sin(t * (3.4 + spd * 2.4) + ph) * 0.028 * moveK);   // 走路肩部左右滚
+      rotBoneWorld(B.chest, _up, Math.sin(t * (3.4 + spd * 2.4) + ph + 1.2) * 0.035 * moveK);   // 肩胯反扭
+      rotBoneWorld(B.spine, _lat, -br * 0.018 * idleK);
+      rotBoneWorld(B.shoulderL, _lat, br * 0.045 * idleK + (a._droop || 0));
+      rotBoneWorld(B.shoulderR, _lat, br * 0.045 * idleK - (a._droop || 0));   // 每人固定一侧肩低，不再左右镜像僵站
       if (busy) continue;
-      rotBoneWorld(B.hips, _fwd, Math.sin(t * 0.52 + ph * 1.7) * 0.02 * idleK);                    // 重心左右换
-      rotBoneWorld(B.head, _up, Math.sin(t * 0.36 + ph * 2.3) * 0.055 * idleK);                    // 头微转
+      rotBoneWorld(B.hips, _fwd, Math.sin(t * 0.52 + ph * 1.7) * 0.034 * idleK + (a._lean || 0) * idleK);   // 三轮：重心换+每人固定站姿偏斜
+      rotBoneWorld(B.head, _up, Math.sin(t * 0.36 + ph * 2.3) * 0.085 * idleK + Math.sin(t * 0.13 + ph) * 0.05 * idleK);   // 三轮：头转加量+慢扫视
       rotBoneWorld(B.head, _lat, Math.sin(t * 0.79 + ph) * 0.018 * idleK - br * 0.008);
-      const sway = Math.sin(t * 1.85 + ph + 0.6) * 0.032 * idleK;                                  // 垂臂随呼吸摆
-      const swing = Math.sin(t * (3.4 + spd * 2.4) + ph) * 0.045 * moveK;                          // 走路加摆（动捕已有主摆，这里只加量）
+      const sway = Math.sin(t * 1.85 + ph + 0.6) * 0.05 * idleK;                                   // 三轮：垂臂摆加量
+      const swing = Math.sin(t * (3.4 + spd * 2.4) + ph) * 0.085 * moveK;                          // 走路摆臂加量
       rotBoneWorld(B.armL, _lat, sway + swing);
       rotBoneWorld(B.armR, _lat, -sway - swing);
       rotBoneWorld(B.armL, _fwd, Math.sin(t * 0.52 + ph * 1.7) * 0.014 * idleK);
       rotBoneWorld(B.armR, _fwd, Math.sin(t * 0.52 + ph * 1.7 + 0.4) * 0.014 * idleK);
-      if (!(a === eleven && TK.holding) && moveK < 0.4 && camera.position.distanceToSquared(a.pos) < 81) {   // 念力蓄力时手是焦点；远了看不见手指，省掉
-        const fk = idleK * 0.05;
+      if (a === eleven && TK.holding) {   // 三轮：念力蓄力手指张开+高频微颤、头低压（原直接跳过，手是死的）
+        for (let i = 0; i < a._fingers.length; i++) rotBoneWorld(a._fingers[i], _lat, -0.06 + Math.sin(t * 23 + i * 1.7) * 0.012);
+        rotBoneWorld(B.head, _lat, 0.07 + Math.sin(t * 17) * 0.006);
+        rotBoneWorld(B.chest, _lat, 0.05);
+      } else if (moveK < 0.4 && camera.position.distanceToSquared(a.pos) < 81) {
+        const fk = idleK * 0.075;
         for (let i = 0; i < a._fingers.length; i++) rotBoneWorld(a._fingers[i], _lat, (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 0.9 + ph + i * 0.55))) * fk);
       }
     }
@@ -583,9 +595,9 @@ export function createPrologue(api) {
     if (hand && fore) {
       const hp = hand.getWorldPosition(V()), fp = fore.getWorldPosition(V());
       const dir = hp.clone().sub(fp).normalize();
-      const p = hp.clone().addScaledVector(dir, -0.045);
+      const p = hp.clone().addScaledVector(dir, -0.034);   // 三轮：腕带贴腕（原悬空一圈）
       const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir);
-      band = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.028, 20, 1, true), new THREE.MeshStandardMaterial({ map: bandTex, roughness: 0.9, side: THREE.DoubleSide }));
+      band = new THREE.Mesh(new THREE.CylinderGeometry(0.0275, 0.0275, 0.034, 24, 1, true), new THREE.MeshStandardMaterial({ map: bandTex, roughness: 0.9, side: THREE.DoubleSide }));
       attachTo(hand, band, p, q);
     }
     const headB = eleven.bones.head;
@@ -1078,12 +1090,21 @@ export function createPrologue(api) {
         sideWant = 0.36;
         for (let k = 0; k < 4 && inBlock(p.x + rx * sideWant, p.z + rz * sideWant, 0.12); k++) sideWant *= 0.45;
         if (inBlock(p.x + rx * sideWant, p.z + rz * sideWant, 0.12)) sideWant = 0;
-      } else for (const cand of [0.36, 0.14, -0.1, -0.36]) {
-        const px = p.x + rx * cand, pz = p.z + rz * cand;
-        if (inBlock(px, pz, 0.12)) continue;
-        const ex = px - vx * ply.camDist, ez = pz - vz * ply.camDist;   // 镜头末端
-        if (inBlock(ex + rx * 0.55, ez + rz * 0.55, 0.05) || inBlock(ex - rx * 0.55, ez - rz * 0.55, 0.05)) continue;
-        sideWant = cand; break;
+      } else {   // 三轮（00D 墙柱根治）：不只查镜头末端，杆身中段两侧 0.5m 内的墙也计分——墙柱糊半屏是中段贴脸，不是末端；
+        // 候选扩到 ±0.55，选遮挡分最低的（同分偏右肩），墙柱被横移推出画面而不是靠拉近硬扛
+        let best = 1e9;
+        for (const cand of [0.36, 0.14, -0.1, -0.36, -0.55, 0.55]) {
+          const px = p.x + rx * cand, pz = p.z + rz * cand;
+          if (inBlock(px, pz, 0.12)) continue;
+          let score = Math.abs(cand - 0.36) * 0.35;
+          for (const f of [1, 0.85, 0.7, 0.55]) {
+            const x = px - vx * ply.camDist * f, z = pz - vz * ply.camDist * f;
+            if (inBlock(x, z, 0.08)) score += 4;
+            if (inBlock(x + rx * 0.5, z + rz * 0.5, 0.04)) score += f * 1.6;
+            if (inBlock(x - rx * 0.5, z - rz * 0.5, 0.04)) score += f * 1.6;
+          }
+          if (score < best) { best = score; sideWant = cand; }
+        }
       }
       if (ply.sideCur == null || alcove) ply.sideCur = sideWant;   // 凹位内支点直接落位：平滑爬行期间支点留在墙里会把杆采样连带砸塌
       ply.sideCur += (sideWant - ply.sideCur) * Math.min(1, dt * 5);
@@ -1150,8 +1171,8 @@ export function createPrologue(api) {
         _q.setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position, _c, THREE.Object3D.DEFAULT_UP));
         camera.quaternion.slerp(_q, kq);
       }
-      camera.fov += (fovOf(lerp(alcove ? 30 : inn ? 35 : 32, inn ? 20 : 20, tight)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();   // 二轮：室内 30→35mm，墙面进画先少一截；凹位内回旧 30mm 平视构图
-      post.uniforms.uAperture.value += (0.06 - post.uniforms.uAperture.value) * Math.min(1, dt * 3);
+      camera.fov += (fovOf(lerp(alcove ? 30 : inn ? 28 : 32, 20, tight)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();   // 三轮：室内 35→28mm 广角，墙柱占屏比再降；凹位内回旧 30mm
+      post.uniforms.uAperture.value += ((inn ? 0.3 : 0.06) - post.uniforms.uAperture.value) * Math.min(1, dt * 3);   // 三轮：室内前景墙柱景深糊掉（焦点在人身上）
       post.uniforms.uFocus.value = ply.camCur + 0.3;
     }
     if (P.shake > 0) {

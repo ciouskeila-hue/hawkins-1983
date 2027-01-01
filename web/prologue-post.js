@@ -54,7 +54,7 @@ export function createPost(renderer) {
       tSrc: { value: null }, tDepth: { value: null }, tBloom: { value: null },
       uRes: { value: new THREE.Vector2() }, uNear: { value: 0.05 }, uFar: { value: 200 },
       uFocus: { value: 3 }, uAperture: { value: 0 }, uTime: { value: 0 },
-      uStrain: { value: 0 }, uRed: { value: 0 }, uExposure: { value: 1 }, uGrain: { value: 0.05 },
+      uStrain: { value: 0 }, uRed: { value: 0 }, uExposure: { value: 1 }, uGrain: { value: 0.032 },
       uBloom: { value: 0.6 }, uFade: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
       uFull: { value: new THREE.Vector2() },
       uTK: { value: 0 }, uFail: { value: 0 },        // 念力绿色滤镜 / 任务失败褪色（0..1）

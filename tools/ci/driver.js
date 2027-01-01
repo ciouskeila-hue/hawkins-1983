@@ -87,10 +87,28 @@ const T0 = Date.now(), el = () => +((Date.now() - T0) / 1000).toFixed(1);
   let n = 0; const shots = [];
   const shot = async name => {
     const s = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); n++;
-    shots.push({ n, name, t: el() });
-    fs.writeFileSync(path.join(OUT, `${LABEL}-${String(n).padStart(3, '0')}.jpg`), Buffer.from(s.result.data, 'base64')); return n;
+    const file = `${LABEL}-${String(n).padStart(3, '0')}.jpg`;
+    const buf = Buffer.from(s.result.data, 'base64');
+    fs.writeFileSync(path.join(OUT, file), buf);
+    // 关键段截图另存一份确定命名的副本（00E 维修门/支杆、00F 围栏、00G 涵洞等），
+    // 同机位对比不用再按序号猜是哪张；同名重拍以最后一张为准。序号文件照旧保留。
+    let also = null;
+    if (name && /^(00[A-H]|end) /.test(name)) {
+      also = `${LABEL}-${name.replace(/[^\p{L}\p{N}]+/gu, '-')}.jpg`;
+      fs.writeFileSync(path.join(OUT, also), buf);
+    }
+    shots.push({ n, name, t: el(), file, ...(also ? { also } : {}) });
+    return n;
   };
-  const pro = () => ev(`(() => { const P = window.__pro; if (!P) return null; return { phase: P.phase, cp: P.cp, canMove: P.canMove, cine: P.inCine, sus: +(P.sus||0).toFixed(2), pos: P.cast && P.cast.eleven.pos.toArray().map(v => +v.toFixed(2)), log: P.log.slice(-6) }; })()`);
+  const pro = () => ev(`(() => { const P = window.__pro; if (!P) return null; const W = P.W || {}, TK = P.TK || {};
+    return { phase: P.phase, cp: P.cp, canMove: P.canMove, cine: P.inCine, sus: +(P.sus || 0).toFixed(2),
+      caught: !!P.caught, t: +(P.t || 0).toFixed(2), fps: P.fps ? +P.fps.toFixed(2) : null,
+      pos: P.cast && P.cast.eleven.pos.toArray().map(v => +v.toFixed(2)),
+      tk: { allowed: !!TK.allowed, holding: !!TK.holding, charge: +(TK.charge || 0).toFixed(2), cand: TK.cand ? TK.cand.id : null },
+      W: { sliderX: W.sliderX, cartZ: W.cartZ, cartHit: W.cartHit, mDoor: W.mDoor, strut: W.strut,
+        strutSeated: W.strutSeated, flap: W.flap, flapLatched: W.flapLatched,
+        van: W.van ? [W.van.x, W.van.z] : null, ambFlipped: W.ambFlipped, ambN: W.ambN },
+      log: P.log.slice(-6) }; })()`);
   const waitFor = async (expr, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(expr).catch(() => false)) return true; await sleep(150); } return false; };
   const marks = [];
   let lastMark = { name: 'start', t: el() };

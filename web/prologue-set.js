@@ -88,7 +88,7 @@ export function tex(c, rep = [1, 1], srgb = true) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rep[0], rep[1]);
-  t.anisotropy = 8;
+  t.anisotropy = 16;   // 三轮：斜看地面不糊
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -124,8 +124,8 @@ export function grime(g, w, h, a = 0.12, R = rnd) {
 
 // 墙：上半截刷漆的煤渣砖（奶白），下半截一圈灰绿色墙裙，中间一道深色腰线
 function labWallTextures() {
-  // 刷了好几遍乳胶漆的砌块墙：灰缝被漆填得很浅（只比砖面深一点），砖面有滚筒橘皮纹；不是室外清水砖墙
-  const S = 512, c = canvas(S), g = c.getContext('2d'), hc = canvas(S), hg = hc.getContext('2d'), r2 = lrng(4127);
+  // 三轮：512→1024，近看墙面不糊（绘制全是 S 相对坐标）
+  const S = 1024, c = canvas(S), g = c.getContext('2d'), hc = canvas(S), hg = hc.getContext('2d'), r2 = lrng(4127);
   g.fillStyle = '#665f4f';   /* 二轮：灰缝压到深褐灰，砌块格子一眼读得出来 */ g.fillRect(0, 0, S, S);                      // 灰缝压深一档（审计）
   hg.fillStyle = '#5c5c5c'; hg.fillRect(0, 0, S, S);
   const bw = S / 5, bh = S / 10;                              // 32×16 cm 砌块（一张图 = 1.6 m × 1.6 m）
@@ -141,7 +141,7 @@ function labWallTextures() {
     hg.fillStyle = '#e6e6e6'; hg.fillRect(x + 5, y + 5, bw - 10, bh - 10);
   }
   // 滚筒橘皮纹：很细的明暗颗粒（颜色 + 法线都有一点）
-  for (let i = 0; i < 9000; i++) { const x = r2() * S, y = r2() * S, l = r2() < 0.5; g.fillStyle = l ? 'rgba(255,253,245,.05)' : 'rgba(90,82,62,.05)'; g.fillRect(x, y, 1.5, 1.5); hg.fillStyle = l ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.14)'; hg.fillRect(x, y, 1.5, 1.5); }
+  for (let i = 0; i < 36000; i++) { const x = r2() * S, y = r2() * S, l = r2() < 0.5; g.fillStyle = l ? 'rgba(255,253,245,.05)' : 'rgba(90,82,62,.05)'; g.fillRect(x, y, 2.2, 2.2); hg.fillStyle = l ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.14)'; hg.fillRect(x, y, 2.2, 2.2); }
   // 竖向滚筒道：极淡的宽条（漆厚薄不匀）
   for (let i = 0; i < 10; i++) { const x = r2() * S, w = 20 + r2() * 40; g.fillStyle = `rgba(${r2() < 0.5 ? '255,250,235' : '120,110,85'},${0.015 + r2() * 0.02})`; g.fillRect(x, 0, w, S); }
   speckle(g, S, S, 1200, 0.06, '90,80,60', 1);
@@ -233,7 +233,7 @@ export function wainscotTexture(lab = false) {
 }
 // 地：30 cm 灰绿 / 米灰两色油毡块，蜡面发亮，带鞋印擦痕
 function labFloorTextures() {
-  const S = 512, c = canvas(S), g = c.getContext('2d'), rc = canvas(S), rg = rc.getContext('2d');
+  const S = 1024, c = canvas(S), g = c.getContext('2d'), rc = canvas(S), rg = rc.getContext('2d');
   const n = 8, t = S / n;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const a = (x + y) % 2 === 0;
@@ -359,8 +359,8 @@ export function ceilingTexture() {
   rndBurn(10104 - 104);                                       // 旧版 ceilingTexture 用掉 10104 次 rnd，新版 104 次
   return tex(c);
 }
-export function concreteTextures(base = [94, 97, 95]) {   // 二轮：冷灰基底（原暖灰在钠灯下发粉）
-  const S = 512, c = canvas(S), g = c.getContext('2d'), hc = canvas(S), hg = hc.getContext('2d');
+export function concreteTextures(base = [94, 97, 95]) {   // 二轮：冷灰基底；三轮 1024
+  const S = 1024, c = canvas(S), g = c.getContext('2d'), hc = canvas(S), hg = hc.getContext('2d');
   g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, S, S); hg.fillStyle = '#808080'; hg.fillRect(0, 0, S, S);
   for (let i = 0; i < 9000; i++) { const v = (rnd() - 0.5) * 50; g.fillStyle = `rgba(${base[0] + v},${base[1] + v},${base[2] + v},.35)`; g.fillRect(rnd() * S, rnd() * S, 2, 2); hg.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},.12)`; hg.fillRect(rnd() * S, rnd() * S, 3, 3); }
   // 雨水冲刷的竖向水渍
@@ -377,9 +377,9 @@ export function concreteTextures(base = [94, 97, 95]) {   // 二轮：冷灰基�
   return { map: tex(c), normalMap: tex(normalFrom(hc, 2.5), [1, 1], false) };
 }
 export function groundTexture() {
-  const S = 512, c = canvas(S), g = c.getContext('2d');
+  const S = 1024, c = canvas(S), g = c.getContext('2d');
   g.fillStyle = '#4e4c42';   /* 二轮：湿泥底色压深，细节靠对比读出来 */ g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 14000; i++) { const k = rnd(); g.fillStyle = k < 0.5 ? `rgba(34,30,20,${0.65 * rnd()})` : k < 0.8 ? `rgba(24,38,22,${0.6 * rnd()})` : `rgba(92,88,74,${0.4 * rnd()})`;   /* 修丑轮：草/碎石笔触降饱和压暗 */   /* 二轮：泥/草/碎石三色对比拉开（rnd 次数不变） */ g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 5); }
+  for (let i = 0; i < 42000; i++) { const k = rnd(); g.fillStyle = k < 0.5 ? `rgba(34,30,20,${0.65 * rnd()})` : k < 0.8 ? `rgba(24,38,22,${0.6 * rnd()})` : `rgba(92,88,74,${0.4 * rnd()})`;   /* 修丑轮：草/碎石笔触降饱和压暗 */   /* 二轮：泥/草/碎石三色对比拉开（rnd 次数不变） */ g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 5); }
   for (let i = 0; i < 60; i++) { const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * 50, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(25,25,18,.35)'); gr.addColorStop(1, 'rgba(15,15,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
   { const r2 = lrng(4711);   // 二轮：草叶笔触 / 石子 / 落叶 / 泥洼（私有随机）
     g.lineCap = 'round';
@@ -391,7 +391,7 @@ export function groundTexture() {
   return tex(c);
 }
 export function asphaltTexture() {
-  const S = 512, c = canvas(S), g = c.getContext('2d');
+  const S = 1024, c = canvas(S), g = c.getContext('2d');
   g.fillStyle = '#1d1e1f'; g.fillRect(0, 0, S, S);
   speckle(g, S, S, 9000, 0.5, '70,70,70', 1.3);
   g.fillStyle = 'rgba(205,182,84,.55)'; for (let y = 0; y < S; y += 128) g.fillRect(S / 2 - 3.5, y, 7, 70);   // 中线（磨损发淡）
@@ -1695,6 +1695,8 @@ export function buildPrologueSet(renderer, onProgress) {
         c = mix(c, cc, cl * 0.92);
         c += vec3(0.55, 0.65, 0.85) * (smoothstep(0.99955, 0.9997, m) * 5. * (1. - cl * 0.9) + pow(m, 60.) * 0.05 + pow(m, 8.) * 0.018);
         c += vec3(0.05, 0.026, 0.01) * pow(1. - abs(y), 10.) * smoothstep(0.3, -0.9, d.z);
+        vec2 sp2 = vec2(atan(d.x, d.z) * 40., y * 90.); float st = step(0.9985, h2(floor(sp2))) * smoothstep(0.08, 0.4, y) * (1. - cl);   // 三轮：云缝星点
+        c += vec3(0.5, 0.58, 0.75) * st * (0.35 + 0.65 * h2(floor(sp2) + 7.));
         c *= smoothstep(-0.25, 0.0, y) * 0.8 + 0.2;
         gl_FragColor = vec4(c, 1.); }`,
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -1893,6 +1895,25 @@ export function buildPrologueSet(renderer, onProgress) {
   const waterMat = wetify(new THREE.MeshStandardMaterial({ color: 0x0a0f12, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.8 }), WL, { wet: 1, pud: 1, pudScale: 1, glint: 1.4 });
   const ditch = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 12), waterMat); ditch.rotation.x = -Math.PI / 2; ditch.position.set(CUL.x, -3.96, CUL.zMouth + 2); scene.add(ditch);
   const ditch2 = new THREE.Mesh(new THREE.PlaneGeometry(30, 2.6), waterMat); ditch2.rotation.x = -Math.PI / 2; ditch2.position.set(CUL.x, -3.95, 45.6); scene.add(ditch2);
+  { // 三轮：涵洞内部——管节接缝环/水位藻线/管底水流/碎石落叶，进去不再光滑水泥筒
+    const ringM = new THREE.MeshStandardMaterial({ color: 0x3a3d38, roughness: 0.85 });
+    for (let k = 0; k < 5; k++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(CUL.r - 0.015, 0.028, 8, 36), ringM);
+      r.position.set(CUL.x, -4 + CUL.r - 0.15, CUL.zMouth + 1.2 + k * 1.9); r.receiveShadow = true; r.userData.prop = true; culvert.add(r);
+    }
+    const algae = new THREE.Mesh(new THREE.CylinderGeometry(CUL.r - 0.01, CUL.r - 0.01, 10, 28, 1, true, Math.PI * 1.15, Math.PI * 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x1e2e20, roughness: 0.55, side: THREE.BackSide, transparent: true, opacity: 0.75 }));
+    algae.geometry.rotateX(Math.PI / 2); algae.position.copy(pipe.position); algae.userData.prop = true; culvert.add(algae);
+    const stream = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 10.5), waterMat);
+    stream.rotation.x = -Math.PI / 2; stream.position.set(CUL.x, -3.93, CUL.zMouth + 5); scene.add(stream);
+    const debM = new THREE.MeshStandardMaterial({ color: 0x2c2a24, roughness: 1, flatShading: true });
+    for (let k = 0; k < 26; k++) {
+      const d = new THREE.Mesh(new THREE.DodecahedronGeometry(0.03 + (k % 5) * 0.014, 0), debM);
+      const a = (k * 2.399) % 1 - 0.5;
+      d.position.set(CUL.x + a * 1.3, -3.94, CUL.zMouth + 0.4 + (k * 0.37) % 9.4);
+      d.rotation.set(k, k * 2.1, k * 0.7); d.userData.prop = true; culvert.add(d);
+    }
+  }
 
   // ---- 白色厢式货车（无标识）
   const van = buildVan(M);
@@ -2149,7 +2170,7 @@ export function buildPrologueSet(renderer, onProgress) {
       if (!clearOf(x, z, 0.82)) continue;
       const s = 0.65 + DR() * 0.95;
       grassList.push([x, groundY(x, z) - 0.03, z, (DR() - 0.5) * 0.16, DR() * TAU, (DR() - 0.5) * 0.16,
-        [s, s * (0.8 + DR() * 0.65), s], new THREE.Color(0.34 + DR() * 0.3, 0.42 + DR() * 0.32, 0.3 + DR() * 0.22)   /* 修丑轮：实例色不再 >1 荧光绿 */]);
+        [s, s * (0.8 + DR() * 0.65), s], new THREE.Color(0.26 + DR() * 0.22, 0.33 + DR() * 0.24, 0.22 + DR() * 0.16)   /* 三轮：草实例色再压暗 */]);
     }
     inst(grassGeo, grassMat, grassList);
     const stoneList = [];
@@ -2164,9 +2185,9 @@ export function buildPrologueSet(renderer, onProgress) {
       } else if (DR() < 0.55) { x = -11 + DR() * 58; z = 29.0 + DR() * 2.2; }
       else { x = -14 + DR() * 60; z = DR() < 0.5 ? 12.0 + DR() * 2.1 : 19.7 + DR() * 6; }
       if (z < 11.55 || (Math.abs(x - 20) < 2 && z > 42.5) || (x > 11.4 && x < 14.6 && z < 14.7)) continue;
-      const v = 0.16 + DR() * 0.2, s = 0.4 + DR() * 1.1;   // 修丑轮：灰石子、个头收小（原 v 到 0.92 纯白块）
+      const v = 0.09 + DR() * 0.13, s = 0.35 + DR() * 0.9;   // 三轮：石子再压暗收小（月光下蓝白纸屑根源）
       stoneList.push([x, groundY(x, z) + 0.012, z, DR() * TAU, DR() * TAU, DR() * TAU,
-        [s, s * 0.55, s * (0.7 + DR() * 0.6)], new THREE.Color(v, v * 0.99, v * 0.94)]);
+        [s, s * 0.55, s * (0.7 + DR() * 0.6)], new THREE.Color(v * 1.04, v, v * 0.9)]);   // 暖灰不偏蓝
     }
     inst(new THREE.DodecahedronGeometry(0.062, 0),
       new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true }), stoneList, { cast: false });
@@ -2185,11 +2206,25 @@ export function buildPrologueSet(renderer, onProgress) {
       else if (r < 0.66) { x = -14 + DR() * 58; z = 11.6 + DR() * 2.4; }
       else { x = 2 + DR() * 38; z = 30.9 + DR() * 14; }
       if (!clearOf(x, z, 0.55)) continue;
-      const s = 0.65 + DR() * 1.0, v = 0.4 + DR() * 0.35;   // 修丑轮：落叶面片缩小压暗
+      const s = 0.5 + DR() * 0.8, v = 0.24 + DR() * 0.22;   // 三轮：落叶再小再暗
       leafList.push([x, groundY(x, z) + 0.02, z, 0, DR() * TAU, 0, s, new THREE.Color(v, v * 0.9, v * 0.78)]);
     }
     inst(new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.32, side: THREE.DoubleSide, roughness: 1 }), leafList);
+    // 三轮：林下灌木团（压扁二十面体+逐个色差，instanced 1 draw call）——树坡/围栏边有体积层，不再光杆+草皮
+    const shrubList = [];
+    for (let i = 0; i < 900 && shrubList.length < 240; i++) {
+      const r = DR(); let x, z;
+      if (r < 0.45) { x = -12 + DR() * 60; z = 28.6 + DR() * 3.4; }
+      else if (r < 0.8) { x = 0 + DR() * 42; z = 31 + DR() * 15; }
+      else { x = -14 + DR() * 62; z = 20 + DR() * 8; }
+      if (!clearOf(x, z, 1.15)) continue;
+      const sc = 0.35 + DR() * 0.75, v = 0.16 + DR() * 0.16;
+      shrubList.push([x, groundY(x, z) + sc * 0.32, z, (DR() - 0.5) * 0.4, DR() * TAU, (DR() - 0.5) * 0.4,
+        [sc * (1.1 + DR() * 0.7), sc * 0.62, sc], new THREE.Color(v * 0.85, v * 1.12, v * 0.8)]);
+    }
+    inst(new THREE.IcosahedronGeometry(0.55, 1),
+      new THREE.MeshStandardMaterial({ roughness: 0.97, flatShading: true }), shrubList, { cast: false });
   }
 
   // ---- 雨：全在显卡里循环（顶点着色器按时间下落、绕着摄像机取模，CPU 每帧零开销）。
@@ -2201,7 +2236,7 @@ export function buildPrologueSet(renderer, onProgress) {
   rainG.setAttribute('position', new THREE.BufferAttribute(rp, 3));
   rainG.setAttribute('aEnd', new THREE.BufferAttribute(rEnd, 1));
   rainG.setAttribute('aSpd', new THREE.BufferAttribute(rv, 1));
-  const rainU = { uCam: { value: new THREE.Vector3() }, uAmb: { value: new THREE.Vector3(0.020, 0.026, 0.038) }, uK: { value: 1 } };   // 二轮：环境雨丝提亮
+  const rainU = { uCam: { value: new THREE.Vector3() }, uAmb: { value: new THREE.Vector3(0.011, 0.015, 0.023) }, uK: { value: 1 } };   // 二轮：环境雨丝提亮
   const rain = new THREE.LineSegments(rainG, new THREE.ShaderMaterial({
     uniforms: { ...WL, ...rainU },
     vertexShader: /* glsl */`attribute float aEnd; attribute float aSpd;
@@ -2214,7 +2249,7 @@ export function buildPrologueSet(renderer, onProgress) {
         p.z = uCam.z + (fract(position.z - uCam.z / B.z) - 0.5) * B.z;
         p.y = uCam.y - 5. + fract(position.y - uWT * aSpd / B.y) * B.y;
         vec3 vel = normalize(vec3(1.35, -aSpd, 0.5));   // 二轮：风斜加大
-        p -= vel * aEnd * (0.021 * aSpd);   // 二轮：雨丝更短更细（靠亮度分层，不靠粗）
+        p -= vel * aEnd * (0.013 * aSpd);   // 三轮：雨丝再短一截
         vec3 view = normalize(p - uCam);
         vec3 c = uAmb;
         for (int i = 0; i < 8; i++) {
@@ -2222,7 +2257,7 @@ export function buildPrologueSet(renderer, onProgress) {
           vec3 dl = L.xyz - p; float d2 = dot(dl, dl); vec3 ld = dl * inversesqrt(d2);
           float fw = pow(max(dot(view, ld), 0.), 3.5);
           float sp = uWD[i].w > 0. ? smoothstep(uWD[i].w, uWD[i].w + 0.06, dot(-ld, uWD[i].xyz)) : 1.;
-          c += uWC[i] * (L.w * sp * (0.34 + 3.6 * fw) / (1. + d2 * 0.26));   // 二轮：逆光雨帘更亮
+          c += uWC[i] * (L.w * sp * (0.2 + 2.1 * fw) / (1. + d2 * 0.3));   // 三轮：逆光雨帘收敛，车灯前不糊成白幕
         }
         float dc = distance(p, uCam);
         float a = smoothstep(0.3, 1.1, dc) * (1. - smoothstep(10., 16., dc)) * mix(1., 0.06, aEnd);   // 二轮：头亮尾淡、远层保留
@@ -2239,7 +2274,7 @@ export function buildPrologueSet(renderer, onProgress) {
   splG.setAttribute('position', new THREE.BufferAttribute(sp, 3));
   for (let i = 0; i < SPL_N; i++) sp[i * 3 + 1] = -99;
   const splashTex = (() => { const c = canvas(64), g = c.getContext('2d'); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5; g.beginPath(); g.ellipse(32, 36, 24, 11, 0, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.beginPath(); g.ellipse(32, 36, 13, 6, 0, 0, TAU); g.stroke(); g.fillStyle = 'rgba(255,255,255,.9)'; for (const [x, y] of [[18, 20], [32, 13], [46, 20], [25, 16], [40, 15]]) { g.beginPath(); g.arc(x, y, 2.6, 0, TAU); g.fill(); } return new THREE.CanvasTexture(c); })();
-  const splash = new THREE.Points(splG, new THREE.PointsMaterial({ map: splashTex, color: 0xdceaf6, size: 0.11, transparent: true, opacity: 0.85, depthWrite: false }));   // 二轮：涟漪环+水珠贴图，溅起读得出来
+  const splash = new THREE.Points(splG, new THREE.PointsMaterial({ map: splashTex, color: 0x9fb4c4, size: 0.085, transparent: true, opacity: 0.55, depthWrite: false }));   // 三轮：溅起压暗缩小，不再蓝白纸屑
   splash.frustumCulled = false; scene.add(splash);
   // 室内浮尘（灯下慢慢飘）
   const DUST_N = 240,   /* 二轮：尘埃减量（别像下雪） */ dG = new THREE.BufferGeometry(), dp = new Float32Array(DUST_N * 3);
@@ -2337,13 +2372,14 @@ export function buildPrologueSet(renderer, onProgress) {
         if (!o.isMesh) return;
         const mat = o.material.clone();
         if (mat.alphaTest > 0) {   // 修丑轮：二轮提亮过头（亮绿像白天）→ 叶色乘收到二轮前以下，emissive 只留极弱托底读层次
-          mat.alphaTest = 0.4; mat.color.multiply(new THREE.Color(0.58, 0.66, 0.6));
-          if (mat.emissive) { mat.emissive.setHex(0x0a140e); mat.emissiveIntensity = 0.5; if (mat.map) mat.emissiveMap = mat.map; }
-        } else mat.color.multiplyScalar(1.0);   // 树干不再压暗
+          mat.alphaTest = 0.42; mat.color.multiply(new THREE.Color(0.5, 0.6, 0.52)); mat.roughness = 0.95;   // 三轮：叶色深墨绿哑光
+          if (mat.emissive) { mat.emissive.setHex(0x060d08); mat.emissiveIntensity = 0.38; if (mat.map) mat.emissiveMap = mat.map; }   // 三轮：emissive 托底再降，层次靠月光不靠自发光
+        } else { mat.color.multiply(new THREE.Color(0.62, 0.55, 0.48)); mat.roughness = 0.96; }   // 三轮：湿树干深褐粗糙
         addSway(mat, { flutter: mat.alphaTest > 0 ? 0.0015 : 0 });   // batch2：树干 + 树叶同一套主摆，叶片再细抖
         const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
         geo.translate(0, -bb.min.y, 0); geo.scale(1 / mh, 1 / mh, 1 / mh);
         const im = new THREE.InstancedMesh(geo, mat, n); im.count = 0; im.visible = false;
+        { const cc = new THREE.Color(); for (let i2 = 0; i2 < n; i2++) { const v = 0.82 + ((i2 * 53) % 17) / 17 * 0.36; cc.setRGB(v * 0.96, v, v * 0.94); im.setColorAt(i2, cc); } if (im.instanceColor) im.instanceColor.needsUpdate = true; }   // 三轮：逐棵色差，林子不再一排复制
         im.castShadow = true; im.receiveShadow = true; im.userData.tree = true;
         scene.add(im); full.push(im);
       });
@@ -2363,9 +2399,10 @@ export function buildPrologueSet(renderer, onProgress) {
       }
       const pa = new THREE.PlaneGeometry(2 * Wd, 1); pa.translate(0, 0.5, 0);
       const pb = pa.clone().rotateY(Math.PI / 2);
-      const ig = mergeGeometries([pa, pb], false);
+      const pc = pa.clone().rotateY(Math.PI / 4); pc.scale(0.92, 0.97, 1);   // 三轮：替身三片交叉，斜看不再纸片
+      const ig = mergeGeometries([pa, pb, pc], false);
       const nr = ig.attributes.normal; for (let i = 0; i < nr.count; i++) { const v = new THREE.Vector3(nr.getX(i) * 0.35, 0.9, nr.getZ(i) * 0.35).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
-      const imat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.92, color: new THREE.Color(0.52, 0.6, 0.56), emissive: 0x08110c, emissiveIntensity: 0.5, emissiveMap: rt.texture });   // 修丑轮：替身同收，夜里是暗剪影带层次
+      const imat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.95, color: new THREE.Color(0.44, 0.53, 0.47), emissive: 0x050b07, emissiveIntensity: 0.38, emissiveMap: rt.texture });   // 三轮：替身压暗
       addSway(imat);   // batch2：远处替身面片也跟着摆（不抖）
       const imp = new THREE.InstancedMesh(ig, imat, n); imp.count = 0; imp.castShadow = false; imp.receiveShadow = true; imp.userData.tree = true;
       imp.userData.dispose = () => rt.dispose();
@@ -2395,7 +2432,7 @@ export function buildPrologueSet(renderer, onProgress) {
   const points = [];
   for (let i = 0; i < 4; i++) { const p = new THREE.PointLight(0xe3efe6, 0, 9, 2); scene.add(p); points.push(p); }
   const keySpot = new THREE.SpotLight(0xe8f0ea, 0, 14, 0.9, 0.55, 1.6);
-  keySpot.castShadow = true; keySpot.shadow.mapSize.set(1024, 1024); keySpot.shadow.bias = -0.0004; keySpot.shadow.normalBias = 0.02;
+  keySpot.castShadow = true; keySpot.shadow.mapSize.set(2048, 2048); keySpot.shadow.bias = -0.0004; keySpot.shadow.normalBias = 0.02;
   scene.add(keySpot, keySpot.target);
   const vanL = new THREE.SpotLight(0xfff1d6, 0, 38, 0.42, 0.45, 1.3), vanR = new THREE.SpotLight(0xfff1d6, 0, 38, 0.42, 0.45, 1.3);
   scene.add(vanL, vanL.target, vanR, vanR.target);
@@ -2435,7 +2472,10 @@ function swapVan83(root, src) {
   let cast = false; old.traverse(o => { if (o.isMesh && o.castShadow) cast = true; });
   root.remove(old);
   const car = src.clone(true); car.name = 'vanBodyGlb'; car.scale.setScalar(VAN83_S); car.rotation.y = -Math.PI / 2;
-  car.traverse(o => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = true; } });
+  car.traverse(o => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = true;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of ms) if (m && m.isMeshStandardMaterial) { m.roughness = Math.min(m.roughness, 0.42); m.envMapIntensity = 1.15; }   // 三轮：湿车漆接环境光，不再哑光方盒
+  } });
   root.add(car);
   const ZF = 0.4911 * VAN83_S + 0.01, ZR = -0.4903 * VAN83_S - 0.01;
   for (const o of root.children) {

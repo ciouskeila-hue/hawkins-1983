@@ -1795,8 +1795,8 @@ export function buildPrologueSet(renderer, onProgress) {
   for (const x of [11.95, 14.05]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 2.6, 10), M.rustSteel); rail.rotation.x = Math.PI / 2; rail.position.set(x, 0.95, 12.85); rail.castShadow = true; scene.add(rail); for (const z of [11.8, 13.9]) S.box(0.045, 0.95, 0.045, M.rustSteel, x, 0.48, z, { cast: false }); }
   // 楼边的大垃圾箱、一摞货板、几个油桶：躲白车车灯的掩体
   const dumpM = new THREE.MeshStandardMaterial({ color: 0x4d6355, map: M.rustSteel.map, roughness: 0.62, metalness: 0.2 });   // 二轮：锈 streak 贴图
-  S.box(2.0, 1.3, 1.1, dumpM, 9.2, 0.65, 13.3, { solid: true });
-  S.box(2.1, 0.08, 1.2, dumpM, 9.2, 1.36, 13.3);
+  S.box(2.9, 1.3, 1.1, dumpM, 9.2, 0.65, 13.3, { solid: true });   // 三轮：垃圾箱加长，斜射车灯下掩体真挡得住（2.0m 时射线擦北缘，CI 实测 sus 涨满）
+  S.box(3.0, 0.08, 1.2, dumpM, 9.2, 1.36, 13.3);
   for (let k = 0; k < 6; k++) S.box(1.2, 0.14, 1.0, M.palletWood, 16.8, 0.07 + k * 0.15, 13.4 + (k % 2) * 0.05, { solid: k === 0 });
   for (const [x, z] of [[20.6, 13.0], [21.3, 13.2], [20.9, 13.8]]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.9, 16), new THREE.MeshStandardMaterial({ color: 0xa8765c, map: M.rustSteel.map, roughness: 0.58, metalness: 0.35 })); d.position.set(x, 0.45, z); d.castShadow = true; d.receiveShadow = true; scene.add(d); S.solids.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3]); }  // 服务车道（沥青，湿）
   const asp = asphaltTexture(); asp.repeat.set(14, 1); asp.rotation = 0;

@@ -169,7 +169,7 @@ module.exports = async T => {
         try {
           must(await waitPhase('00F', 20), '00F 到达');
           if (attempt === 1) await keyShot('00F 室外 · 雨夜');
-          await mustWalk(9.6, 12.4, { run: true });
+          await mustWalk(8.5, 12.45, { run: true });   // 垃圾箱西北角：斜射车灯下 (9.6,12.4) 射线擦箱北缘不挡，实测 sus 涨满被抓
           await keyShot('00F 垃圾箱后面');
           // 白车 2.5 游戏秒后从 x≈58 以 3m/s 往西开；等它开过垃圾箱（x<6）再走，
           // 中途 x<30 拍车灯扫过。整段约 20 游戏秒，旧脚本 60s×2.5 墙钟根本等不到。

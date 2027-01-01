@@ -233,7 +233,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       const SI = m.geometry.attributes.skinIndex, SW = m.geometry.attributes.skinWeight, P = m.geometry.attributes.position;
       if (!SI || !SW) return;
       for (let i = 0; i < P.count; i += 3) {
-        let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > bw) { bw = w; bi = SI.getComponent(i, k); } }
+        let bi = 0, bw = -1; const gc = (A, j, k) => A.getComponent ? A.getComponent(j, k) : (k === 0 ? A.getX(j) : k === 1 ? A.getY(j) : k === 2 ? A.getZ(j) : A.getW(j)); for (let k = 0; k < 4; k++) { const w = gc(SW, i, k); if (w > bw) { bw = w; bi = gc(SI, i, k); } }
         if (want.has(m.skeleton.bones[bi])) out.push([m, i]);
       }
     });

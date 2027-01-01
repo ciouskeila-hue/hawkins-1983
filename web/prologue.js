@@ -1284,7 +1284,7 @@ export function createPrologue(api) {
     CHAR.wet += ((indoor(eleven.pos.x, eleven.pos.z) ? 0 : 1) - CHAR.wet) * Math.min(1, dt * 0.25);
     if (CHAR.gown) {
       const w = CHAR.wet;
-      CHAR.gown.color.setRGB(lerp(0.80, 0.50, w), lerp(0.85, 0.56, w), lerp(0.95, 0.68, w));
+      CHAR.gown.color.setRGB(lerp(0.88, 0.62, w), lerp(0.89, 0.64, w), lerp(0.93, 0.68, w));
       CHAR.gown.roughness = lerp(0.97, 0.7, w); CHAR.gown.envMapIntensity = lerp(0.16, 0.38, w);
       CHAR.gown.sheen = lerp(0.65, 0.3, w);
     }

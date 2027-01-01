@@ -2219,7 +2219,7 @@ export function buildPrologueSet(renderer, onProgress) {
       else if (r < 0.8) { x = 0 + DR() * 42; z = 31 + DR() * 15; }
       else { x = -14 + DR() * 62; z = 20 + DR() * 8; }
       if (!clearOf(x, z, 1.15)) continue;
-      const sc = 0.35 + DR() * 0.75, v = 0.16 + DR() * 0.16;
+      const sc = 0.35 + DR() * 0.75, v = 0.07 + DR() * 0.08;
       shrubList.push([x, groundY(x, z) + sc * 0.32, z, (DR() - 0.5) * 0.4, DR() * TAU, (DR() - 0.5) * 0.4,
         [sc * (1.1 + DR() * 0.7), sc * 0.62, sc], new THREE.Color(v * 0.85, v * 1.12, v * 0.8)]);
     }
@@ -2257,7 +2257,7 @@ export function buildPrologueSet(renderer, onProgress) {
           vec3 dl = L.xyz - p; float d2 = dot(dl, dl); vec3 ld = dl * inversesqrt(d2);
           float fw = pow(max(dot(view, ld), 0.), 3.5);
           float sp = uWD[i].w > 0. ? smoothstep(uWD[i].w, uWD[i].w + 0.06, dot(-ld, uWD[i].xyz)) : 1.;
-          c += uWC[i] * (L.w * sp * (0.2 + 2.1 * fw) / (1. + d2 * 0.3));   // 三轮：逆光雨帘收敛，车灯前不糊成白幕
+          c += uWC[i] * (L.w * sp * (0.14 + 1.35 * fw) / (1. + d2 * 0.3));   // 三轮：逆光雨帘收敛，车灯前不糊成白幕
         }
         float dc = distance(p, uCam);
         float a = smoothstep(0.3, 1.1, dc) * (1. - smoothstep(10., 16., dc)) * mix(1., 0.06, aEnd);   // 二轮：头亮尾淡、远层保留

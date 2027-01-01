@@ -24,12 +24,13 @@ import { playVoice, stopVoice, preloadVoice } from './voice-over.js';
 preloadVoice();
 
 const FIX_I = 5;                                           // 一盏格栅灯盘正下方的发光强度（坎德拉；绝对值只和曝光有关）
-// A线：天花灯盘过曝 —— LENS_GAIN 0.42→0.34（配合 prologue-set.js 灯罩材质逐盏 clone、光晕 0.07→0.045）
-const RT_GAIN = 1, LENS_GAIN = 0.34, HEMI_IN = 0.35;          // 实时灯（只照角色 / 会动的东西）相对烘焙的比例、灯罩亮度、角色的环境补光
+// 二轮大改（人物/灯光/机位线）：室内实时灯压到烘焙的 0.68 —— 原来 RT_GAIN=1 是烘焙+实时双份打在地板上，00E 地面/灯盘一起过曝；
+//   人物暗下去的部分由机位补光（0.30→0.55）和 hemi（0.35→0.46）补回，脸不黑、地面不再白成一片
+const RT_GAIN = 0.68, LENS_GAIN = 0.24, HEMI_IN = 0.46;       // 实时灯相对烘焙的比例、灯罩亮度、室内环境补光
 const ENV_IN = 0.14, ENV_OUT = 0.006;                      // 反射环境（RoomEnvironment）强度：室内 / 夜间室外
-const EXPO_OUT = 2.2;                                      // 夜间室外的曝光补偿
-// 室外夜景：天光 / 月光 / 雾 / 曝光 / 机位补光（P.OUT 可在调试时改）
-const OUT = { hemi: 0.11, moon: 0.65, fog: 0.022, expo: 2.05, fill: 0.2 };   // 审计：冷填充近乎零导致病号服黄塑料、树成黑剪影
+const EXPO_OUT = 1.88;                                     // 夜间室外的曝光补偿
+// 室外夜景：冷月光当主光、暖探照灯只留边缘（原来暖灯 160 + 冷填充近乎零 = 整个人黄塑料）；曝光降、冷填充抬，人物是冷底+暖边
+const OUT = { hemi: 0.24, moon: 1.3, fog: 0.022, expo: 1.88, fill: 0.62 };
 
 const DEG = Math.PI / 180;
 const fovOf = mm => 2 * Math.atan(12 / mm) / DEG;       // 全画幅等效焦距 → 垂直视角
@@ -44,12 +45,13 @@ body.prologue #hud,body.prologue #minimap,body.prologue #log,body.prologue #ques
 #pro{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:var(--pro-font);font-variant-numeric:tabular-nums;color:var(--pro-ink)}
 #pro .lb{position:absolute;left:0;right:0;height:0;background:#000;transition:height .7s ease}
 #pro .lb.t{top:0}#pro .lb.b{bottom:0}#pro.cine .lb{height:10.5vh}
-#pro .cap{position:absolute;z-index:2;left:4vw;top:13vh;font:500 15px/1.6 var(--pro-font);letter-spacing:3px;color:#d7dccf;text-shadow:var(--pro-shadow);opacity:0;transition:opacity .8s}
-#pro .sub{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);max-width:62vw;text-align:center;font:500 var(--pro-sub)/1.5 var(--pro-font);letter-spacing:.02em;color:#ecebe4;text-shadow:var(--pro-shadow-crisp);opacity:0;transition:opacity .25s;-webkit-font-smoothing:antialiased}
+#pro .cap{position:absolute;z-index:2;left:4vw;top:13vh;font:500 15px/1.6 var(--pro-font);letter-spacing:3px;color:#d7dccf;text-shadow:var(--pro-shadow);background:rgba(6,10,12,.45);padding:6px 14px;border-radius:4px;opacity:0;transition:opacity .8s}
+#pro .sub{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);max-width:62vw;text-align:center;font:500 var(--pro-sub)/1.5 var(--pro-font);letter-spacing:.02em;color:#ecebe4;text-shadow:var(--pro-shadow-crisp);background:rgba(5,8,10,.55);padding:7px 20px;border-radius:6px;backdrop-filter:blur(3px);opacity:0;transition:opacity .25s;-webkit-font-smoothing:antialiased}
 #pro .sub b{font-weight:600;margin-right:.6em;color:var(--pro-dim);letter-spacing:var(--pro-track)}
-#pro .obj{position:absolute;right:3.5vw;top:4vh;max-width:30vw;text-align:right;font:500 14px/1.6 var(--pro-font);color:#cfd6d0;text-shadow:var(--pro-shadow);opacity:0;transition:opacity .5s}
+/* 二轮：右上角 l0veyou 水印（index.html）压住「目标」——标签下移到水印下方 + 半透明底衬 + 右侧金线，和水印彻底错开 */
+#pro .obj{position:absolute;right:1.8vw;top:9.5vh;max-width:30vw;text-align:right;font:500 14px/1.6 var(--pro-font);color:#e2e8e2;text-shadow:var(--pro-shadow);background:rgba(6,10,12,.58);padding:8px 14px 9px;border-right:2px solid rgba(255,210,60,.75);border-radius:4px;backdrop-filter:blur(3px);opacity:0;transition:opacity .5s}
 #pro .obj i{display:block;font-style:normal;font:600 11px/1.8 var(--pro-font);letter-spacing:4px;color:var(--pro-accent);opacity:.85}
-#pro .hint{position:absolute;left:50%;bottom:22vh;transform:translateX(-50%);font:500 var(--pro-small)/1.5 var(--pro-font);letter-spacing:var(--pro-track);color:#e3e7e2;text-shadow:var(--pro-shadow-crisp);background:none;padding:0 0 5px;border-bottom:1px solid rgba(227,231,226,.22);opacity:0;transition:opacity .3s;white-space:nowrap}
+#pro .hint{position:absolute;left:50%;bottom:22vh;transform:translateX(-50%);font:500 var(--pro-small)/1.5 var(--pro-font);letter-spacing:var(--pro-track);color:#e9ede9;text-shadow:var(--pro-shadow-crisp);background:rgba(5,8,10,.5);padding:5px 16px 6px;border:1px solid rgba(227,231,226,.16);border-radius:20px;opacity:0;transition:opacity .3s;white-space:nowrap}
 #pro .ret{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;opacity:0;transition:opacity .2s}
 #pro .ret::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--c,#bff) calc(var(--p,0)*1turn), rgba(255,255,255,.12) 0);
   -webkit-mask:radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%);mask:radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%)}
@@ -364,6 +366,186 @@ export function createPrologue(api) {
   const cleaner = new Actor('claudia');
   const cast = [eleven, brenner, tech, orderly, cleaner];
   P.cast = { eleven, brenner, tech, orderly, cleaner };
+
+  // ---------------------------------------------------------------- 人物材质大改（二轮）
+  // 人物模型/材质不在本文件：GLB 在 assets/models/people/*.glb，bindScanned（game.js）clone 材质并统一 envMapIntensity=0.85。
+  // 这里在加载后 traverse 按材质名修正（只动序章这五个人，不影响主世界同模型）：
+  //   eleven: eleven_gown / eleven_skin / eleven_head / eleven_slippers 分材质；brenner: brenner_suit_clean + tripo_material（头/手）；
+  //   eric/carla/claudia（押送员/技师/清运员）是单张 rp_* 图集，制服和皮肤同材质 —— 靠 albedo 分级 shader 按亮度/饱和度区分。
+  const weaveTex = (() => {   // 程序平纹织物：法线 + 粗糙度两张，repeat 平铺（UV 是整身图集，平铺只取高频织纹，不动原贴图）
+    const S = 256, cn = document.createElement('canvas'), cr = document.createElement('canvas');
+    cn.width = cn.height = cr.width = cr.height = S;
+    const gn = cn.getContext('2d'), gr = cr.getContext('2d');
+    const inImg = gn.createImageData(S, S), irImg = gr.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4, cell = 8;                                   // 8px 一格经纬交错
+      const warp = ((x / cell | 0) + (y / cell | 0)) % 2 === 0;
+      const fx = Math.sin((x % cell) / cell * Math.PI), fy = Math.sin((y % cell) / cell * Math.PI);
+      const h = warp ? fy : fx;                                              // 经线凸 / 纬线凸
+      inImg.data[i] = 128 + (warp ? 0 : (fx - 0.5) * 90);
+      inImg.data[i + 1] = 128 + (warp ? (fy - 0.5) * 90 : 0);
+      inImg.data[i + 2] = 200 + h * 55; inImg.data[i + 3] = 255;
+      const rv = 205 + (h - 0.5) * 70 + ((x * 7 + y * 13) % 5 - 2) * 4;       // 粗糙度在凸起处略低，织纹在高光里读得出来
+      irImg.data[i] = irImg.data[i + 1] = irImg.data[i + 2] = rv; irImg.data[i + 3] = 255;
+    }
+    gn.putImageData(inImg, 0, 0); gr.putImageData(irImg, 0, 0);
+    const mk = c => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+    return { n: mk(cn), r: mk(cr) };
+  })();
+  const weave = (m, repeat, nScale) => {
+    const n = weaveTex.n.clone(), r = weaveTex.r.clone();
+    n.repeat.set(repeat, repeat); r.repeat.set(repeat, repeat); n.needsUpdate = r.needsUpdate = true;
+    if (!m.normalMap) { m.normalMap = n; m.normalScale = new THREE.Vector2(nScale, nScale); }
+    m.roughnessMap = r;
+  };
+  // albedo 分级：贴图本身的暖黄/死黑在 shader 里按像素纠正（map_fragment 之后、光照之前），不重烘焙贴图
+  function albedoGrade(m, mode) {
+    const body = {
+      // 病号服：奶油底+斑点被暖灯打成黄塑料 —— 亮像素去饱和并往冷灰蓝拉，斑点对比保留
+      gown: `float hkL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(hkL) * vec3(0.90, 0.96, 1.08), 0.55);`,
+      // 西装：暗部抬起并带蓝（平黑→炭蓝，翻领/衬衫/领带的明暗差从贴图里读出来），亮部（衬衫）不动
+      suit: `float hkL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float hkDark = 1.0 - smoothstep(0.008, 0.075, hkL);
+        diffuseColor.rgb *= 1.0 + hkDark * 1.15;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.88, 0.96, 1.22), hkDark * 0.75);`,
+      // 单图集（制服+皮肤+头发）：暗而低饱和 = 制服，抬亮带蓝；中亮高饱和 = 皮肤，去饱和压塑料感；头发同制服路抬出黑块
+      atlas: `float hkL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float hkMx = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+        float hkMn = min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+        float hkSat = (hkMx - hkMn) / max(hkMx, 1e-4);
+        float hkDark = (1.0 - smoothstep(0.012, 0.09, hkL)) * (1.0 - smoothstep(0.35, 0.6, hkSat));
+        diffuseColor.rgb *= 1.0 + hkDark * 0.85;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.90, 0.97, 1.16), hkDark * 0.7);
+        float hkSkin = smoothstep(0.24, 0.45, hkSat) * smoothstep(0.03, 0.10, hkL);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(hkL) * vec3(1.05, 0.97, 0.91), hkSkin * 0.28);`,
+    }[mode];
+    if (!body) return m;
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+    m.onBeforeCompile = function (sh, r) {
+      prev.call(this, sh, r);
+      if (sh.fragmentShader.includes('hkGrade')) return;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n      { // hkGrade ${mode}\n        ${body}\n      }`);
+    };
+    m.customProgramCacheKey = function () { return prevKey.call(this) + '|hk-pro-grade-' + mode; };
+    m.needsUpdate = true;
+    return m;
+  }
+  // Standard → Physical（要 sheen/specularIntensity）：Physical.copy 会对 sheenColor 等做 .copy()，
+  // 源材质是 Standard 时这些字段不存在、直接 copy 会崩 —— 先把 Physical 的默认值补到源上再 copy
+  const toPhysical = m => {
+    const d = new THREE.MeshPhysicalMaterial();
+    for (const k in d) if (m[k] === undefined) m[k] = d[k];
+    const p = new THREE.MeshPhysicalMaterial(); p.copy(m); p.name = m.name; return p;
+  };
+  const CHAR = { wet: 0 };   // 十一淋雨程度 0..1（updateLights 里按室内外渐变，病号服湿后变暗）
+  for (const a of cast) {
+    if (!a.ok || !a.model) continue;
+    a.model.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      const fix = m => {
+        if (!m || !m.isMeshStandardMaterial) return m;
+        const n = m.name || '';
+        if (/Eyeball/.test(n)) { m.roughness = 0.08; m.envMapIntensity = 1.3; return m; }          // 湿眼球高光点
+        if (/Teeth/.test(n)) { m.roughness = 0.35; m.envMapIntensity = 0.4; return m; }
+        if (/Mouth|EyeSocket/.test(n)) { m.roughness = 0.45; m.envMapIntensity = 0.25; return m; }
+        if (n === 'eleven_gown') {
+          const p = toPhysical(m);
+          p.color.setRGB(0.80, 0.85, 0.95);            // 奶油黄 → 冷灰蓝白（乘贴图）
+          p.roughness = 0.97; p.envMapIntensity = 0.16; p.specularIntensity = 0.35;
+          p.sheen = 0.65; p.sheenRoughness = 0.55; p.sheenColor.setHex(0xb9c8dc);   // 布料逆光绒边，替掉塑料高光
+          weave(p, 16, 0.4); albedoGrade(p, 'gown');
+          CHAR.gown = p; return p;
+        }
+        if (n === 'eleven_skin' || /^tripo_material/.test(n)) {   // 十一皮肤 / 布伦纳头+手
+          const p = toPhysical(m);
+          p.color.setRGB(0.97, 0.92, 0.90);
+          p.roughness = 0.68; p.envMapIntensity = 0.3; p.specularIntensity = 0.5;
+          p.sheen = 0.3; p.sheenRoughness = 0.5; p.sheenColor.setHex(0xd8a08c);
+          if (n === 'eleven_skin') CHAR.skin = p;
+          return p;
+        }
+        if (n === 'eleven_head') {                     // 寸头：别成油亮黑块，也别死灰
+          m.color.setRGB(0.94, 0.92, 0.92); m.roughness = 0.8; m.envMapIntensity = 0.28;
+          if (m.normalScale) m.normalScale.set(0.7, 0.7);
+          return m;
+        }
+        if (n === 'eleven_slippers') { m.color.setRGB(0.84, 0.87, 0.92); m.roughness = 0.95; m.envMapIntensity = 0.18; return m; }
+        if (n === 'brenner_suit_clean') {
+          const p = toPhysical(m);
+          p.color.setRGB(1.18, 1.2, 1.34);             // 原 (0.92,0.92,0.95) 乘暗贴图 = 平黑；抬过 1 把炭蓝读出来
+          p.roughness = 0.76; p.envMapIntensity = 1.15; p.specularIntensity = 0.7;   // 羊毛西装接一点环境轮廓光
+          p.sheen = 0.5; p.sheenRoughness = 0.48; p.sheenColor.setHex(0x8fa3c8);
+          weave(p, 20, 0.22); albedoGrade(p, 'suit');
+          return p;
+        }
+        if (/^rp_.*_mat$/.test(n)) {                   // 押送员/技师/清运员单图集
+          const p = toPhysical(m);
+          p.color.setRGB(0.95, 0.97, 1.02);
+          p.roughness = 0.8; p.envMapIntensity = 0.45; p.specularIntensity = 0.55;
+          p.sheen = 0.35; p.sheenRoughness = 0.55; p.sheenColor.setHex(0xa8b8cc);
+          weave(p, 16, 0.18); albedoGrade(p, 'atlas');
+          return p;
+        }
+        m.envMapIntensity = Math.min(m.envMapIntensity, 0.4);
+        return m;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
+    });
+  }
+  // ---------------------------------------------------------------- 程序化生命感叠加（二轮）
+  // idle/walk 是 hero-motion 的动捕 clip，本身有呼吸，但幅度小、五个人同相位，截图里读作僵硬。
+  // 这里在动捕写完骨骼之后叠小幅正弦：呼吸（胸/脊/肩）、重心摆（胯滚转）、头微动、垂臂摆、手指微蜷。
+  // 全部绕世界轴转（骨骼本地轴各模型不一），幅度 ≤3.5°，不改速度/碰撞/判定；一次性动作（爬/起身/推）期间只留呼吸。
+  // 手指骨在：eleven/brenner = mixamorigLeftHandIndex1..3 等 30 根，eric/carla/claudia = index_01_l 等；
+  // hero-motion 重定向表含手指（动捕每帧重写），所以叠加乘法不累积；蜷曲轴用角色横轴近似（垂臂/抬手时都接近真蜷曲轴）。
+  const _pq = new THREE.Quaternion(), _dq = new THREE.Quaternion(), _qi = new THREE.Quaternion();
+  function rotBoneWorld(bone, axis, ang) {
+    if (!bone || !bone.parent || Math.abs(ang) < 1e-5) return;
+    bone.parent.getWorldQuaternion(_pq);
+    _dq.setFromAxisAngle(axis, ang);
+    _qi.copy(_pq).invert().multiply(_dq).multiply(_pq);   // 世界增量换到父骨骼空间
+    bone.quaternion.premultiply(_qi);
+  }
+  const _lat = new THREE.Vector3(), _fwd = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  let lifeT = 0;
+  for (const [i, a] of cast.entries()) {
+    a._lifePh = i * 1.93 + 0.7;
+    a._fingers = [];
+    if (a.ok && a.model) a.model.traverse(o => { if (o.isBone && /(Hand(Index|Middle|Ring|Pinky|Thumb)[123]|(index|middle|ring|pinky|thumb)_0[123]_)/.test(o.name)) a._fingers.push(o); });
+  }
+  function lifeOverlay(dt) {
+    lifeT += dt;
+    for (const a of cast) {
+      if (!a.ok || !a.vis || a.tk || !a.bones) continue;
+      const playing = a.motion && a.motion.playing;
+      const busy = playing && playing !== 'sit';                       // 爬/起身/推等一次性动作：只留呼吸，不抢姿态
+      const spd = a === eleven ? eleven.speed : (a.npcV || a.speed || 0);
+      const moveK = clamp(spd / 1.3, 0, 1), idleK = 1 - moveK * 0.75;
+      const t = lifeT, ph = a._lifePh, yaw = a.root.rotation.y;
+      _lat.set(Math.cos(yaw), 0, -Math.sin(yaw)); _fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+      const br = Math.sin(t * 1.85 + ph);                              // 呼吸 ~0.3Hz
+      const B = a.bones;
+      rotBoneWorld(B.chest, _lat, br * 0.024 * idleK + Math.sin(t * (3.4 + spd * 2.4) + ph) * 0.012 * moveK);
+      rotBoneWorld(B.spine, _lat, -br * 0.012 * idleK);
+      rotBoneWorld(B.shoulderL, _lat, br * 0.03 * idleK);
+      rotBoneWorld(B.shoulderR, _lat, br * 0.03 * idleK);
+      if (busy) continue;
+      rotBoneWorld(B.hips, _fwd, Math.sin(t * 0.52 + ph * 1.7) * 0.02 * idleK);                    // 重心左右换
+      rotBoneWorld(B.head, _up, Math.sin(t * 0.36 + ph * 2.3) * 0.055 * idleK);                    // 头微转
+      rotBoneWorld(B.head, _lat, Math.sin(t * 0.79 + ph) * 0.018 * idleK - br * 0.008);
+      const sway = Math.sin(t * 1.85 + ph + 0.6) * 0.032 * idleK;                                  // 垂臂随呼吸摆
+      const swing = Math.sin(t * (3.4 + spd * 2.4) + ph) * 0.045 * moveK;                          // 走路加摆（动捕已有主摆，这里只加量）
+      rotBoneWorld(B.armL, _lat, sway + swing);
+      rotBoneWorld(B.armR, _lat, -sway - swing);
+      rotBoneWorld(B.armL, _fwd, Math.sin(t * 0.52 + ph * 1.7) * 0.014 * idleK);
+      rotBoneWorld(B.armR, _fwd, Math.sin(t * 0.52 + ph * 1.7 + 0.4) * 0.014 * idleK);
+      if (!(a === eleven && TK.holding) && moveK < 0.4 && camera.position.distanceToSquared(a.pos) < 81) {   // 念力蓄力时手是焦点；远了看不见手指，省掉
+        const fk = idleK * 0.05;
+        for (let i = 0; i < a._fingers.length; i++) rotBoneWorld(a._fingers[i], _lat, (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 0.9 + ph + i * 0.55))) * fk);
+      }
+    }
+  }
   // 对话的身体语言：说话的人按台词节奏比划、看着对方，旁边的人看向说话的人、偶尔点头
   const SPEAKERS = { '布伦纳': brenner, '十一': eleven, '值班技师': tech };
   let lastSpk = null;
@@ -872,25 +1054,41 @@ export function createPrologue(api) {
         ply.camCur = null;
         return;
       }
-      const want = inn ? 2.0 : 2.9;
+      const want = inn ? 1.78 : 2.9;   // 二轮：室内拉近，前景墙面占比先降一档
       ply.camDist += (want - ply.camDist) * Math.min(1, dt * 2);
       const H = eleven.headH * 0.93;
       const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
       const blockers = S.solids.concat(dynSolids()).filter(s => !(s === S.flapSolid && W.flapLatched));   // 审计修复：钻网后相机仍被网片钳住、埋进树坡
       const inBlock = (x, z, m) => { for (const s of blockers) if (x > s[0] - m && x < s[2] + m && z > s[1] - m && z < s[3] + m) return true; return false; };
-      // 过肩支点本身也不能在墙里（贴着墙站时右肩外侧 0.36 m 可能已经是墙了）：往头那边收
-      let side = 0.36;
-      for (let k = 0; k < 4 && inBlock(p.x + rx * side, p.z + rz * side, 0.12); k++) side *= 0.45;
-      if (inBlock(p.x + rx * side, p.z + rz * side, 0.12)) side = 0;
-      const pv = _b.set(p.x + rx * side, p.y + H, p.z + rz * side);
       const cp = Math.cos(state.pitch), vx = -Math.sin(state.yaw) * cp, vy = Math.sin(state.pitch), vz = -Math.cos(state.yaw) * cp;
+      // 二轮（00D 墙柱占右三分之一）：原来只查镜头杆本身，杆子没碰墙、墙角却贴在镜头右脸边糊半屏。
+      // 肩位改成候选横移：从右肩 0.36 一路试到左肩 -0.36，选第一个「支点不在墙里、且镜头末端左右 0.55 m 内没有墙」的；
+      // 墙在右边就把整机往左挪，人物随之回到画面中部。横移平滑过渡，支点被墙吃掉时立刻收。
+      let sideWant = 0;
+      for (const cand of [0.36, 0.14, -0.1, -0.36]) {
+        const px = p.x + rx * cand, pz = p.z + rz * cand;
+        if (inBlock(px, pz, 0.12)) continue;
+        const ex = px - vx * ply.camDist, ez = pz - vz * ply.camDist;   // 镜头末端
+        if (inBlock(ex + rx * 0.55, ez + rz * 0.55, 0.05) || inBlock(ex - rx * 0.55, ez - rz * 0.55, 0.05)) continue;
+        sideWant = cand; break;
+      }
+      if (ply.sideCur == null) ply.sideCur = sideWant;
+      ply.sideCur += (sideWant - ply.sideCur) * Math.min(1, dt * 5);
+      if (inBlock(p.x + rx * ply.sideCur, p.z + rz * ply.sideCur, 0.1)) ply.sideCur = sideWant;
+      const side = ply.sideCur;
+      const pv = _b.set(p.x + rx * side, p.y + H, p.z + rz * side);
       let d = ply.camCur == null ? ply.camDist : ply.camDist;
       for (let k = 0; k < 14; k++) {
-        // 沿着镜头杆子采样几个点（不只是末端）：门页、货板这些薄东西也挡得住
+        // 沿着镜头杆子采样几个点（不只是末端）：门页、货板这些薄东西也挡得住；
+        // 二轮：近镜头端再加左右 ±0.3 m 横向采样 —— 墙角贴在镜头脸边也算挡，拉近+抬高（camLift）把墙柱推出画面
         let hit = false;
-        for (const f of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {   // 审计：三点采样漏墙角，墙柱糊半屏
+        for (const f of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
           const x = pv.x - vx * d * f, z = pv.z - vz * d * f;
           for (const s of blockers) if (x > s[0] - 0.2 && x < s[2] + 0.2 && z > s[1] - 0.2 && z < s[3] + 0.2) { hit = true; break; }
+          if (!hit && f >= 0.7) for (const s of blockers) {
+            if (x + rx * 0.3 > s[0] - 0.1 && x + rx * 0.3 < s[2] + 0.1 && z + rz * 0.3 > s[1] - 0.1 && z + rz * 0.3 < s[3] + 0.1) { hit = true; break; }
+            if (x - rx * 0.3 > s[0] - 0.1 && x - rx * 0.3 < s[2] + 0.1 && z - rz * 0.3 > s[1] - 0.1 && z - rz * 0.3 < s[3] + 0.1) { hit = true; break; }
+          }
           if (!hit && inn !== indoor(x, z)) hit = true;              // 镜头和人必须在墙的同一边（出了维修门，镜头不能留在门里）
           if (hit) break;
         }
@@ -927,7 +1125,7 @@ export function createPrologue(api) {
         _q.setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position, _c, THREE.Object3D.DEFAULT_UP));
         camera.quaternion.slerp(_q, kq);
       }
-      camera.fov += (fovOf(lerp(inn ? 30 : 32, inn ? 18 : 20, tight)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
+      camera.fov += (fovOf(lerp(inn ? 35 : 32, inn ? 20 : 20, tight)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();   // 二轮：室内 30→35mm，墙面进画先少一截
       post.uniforms.uAperture.value += (0.06 - post.uniforms.uAperture.value) * Math.min(1, dt * 3);
       post.uniforms.uFocus.value = ply.camCur + 0.3;
     }
@@ -940,14 +1138,17 @@ export function createPrologue(api) {
 
   // ---------------------------------------------------------------- 灯：固定 4 个点光源跟着摄像机挑最近的灯具
   const L = S.lights;
+  // 二轮灯光大改：探照灯从钠灯橘（0xffc27e/0xffb468）改冷白暖边、角度收窄、强度砍四成；
+  // 冷月光（OUT.moon 0.65→1.3）+ 冷天光 + 冷机位补光当人物底光，暖灯只在地面留一圈光斑和人物边缘。
+  // 灯具本体/灯罩发光色在 prologue-set.js（另一条线），这里只改打出来的光。
   const outdoorFix = [
-    ...S.poles.map(p => ({ pos: p.pos, color: p.color, power: 1, outdoor: true, dist: 26, I: 10, glow: 2.2, spot: { aim: p.aim || V(p.pos.x, 0, p.pos.z - 3.5), angle: p.aim ? 0.62 : 0.8, I: p.aim ? 130 : 160 } })),   // 审计：探照灯过强把病号服打成黄塑料
-    { pos: S.shedLamp, color: 0xffd9a8, power: 1, outdoor: true, dist: 16, I: 7, glow: 1.8, spot: { aim: V(S.shedLamp.x + 0.5, S.shedLamp.y - 5, S.shedLamp.z + 1.2), angle: 1.0, I: 65 } },   // 二轮：坡道灯过强
-    ...S.wallPacks.map(w => ({ pos: w.pos, color: w.color, power: 1, outdoor: true, dist: 18, I: 6, glow: 1.7, spot: { aim: V(w.pos.x, 0, w.pos.z + 3.4), angle: 1.05, I: 34 } })),
+    ...S.poles.map(p => ({ pos: p.pos, color: p.aim ? 0xffdfba : 0xffe9cf, power: 1, outdoor: true, dist: 24, I: 6, glow: 1.7, spot: { aim: p.aim || V(p.pos.x, 0, p.pos.z - 3.5), angle: p.aim ? 0.47 : 0.55, I: p.aim ? 82 : 92 } })),
+    { pos: S.shedLamp, color: 0xffe4c2, power: 1, outdoor: true, dist: 15, I: 4.5, glow: 1.4, spot: { aim: V(S.shedLamp.x + 0.5, S.shedLamp.y - 5, S.shedLamp.z + 1.2), angle: 0.72, I: 42 } },
+    ...S.wallPacks.map(w => ({ pos: w.pos, color: 0xffdcb2, power: 1, outdoor: true, dist: 16, I: 3.6, glow: 1.3, spot: { aim: V(w.pos.x, 0, w.pos.z + 3.4), angle: 0.78, I: 22 } })),
   ];
   // 月光的方向：比天上的月亮更偏西、更高 —— 侧逆光勾轮廓，又不会在镜头正前方的水洼里打出一大块高光
   const MOON_L = V(-0.78, 0.9, 0.3).normalize();
-  const vanFix = { pos: V(), color: 0xfff1d6, power: 1, outdoor: true, van: true, spot: { aim: V(), angle: 0.46, I: 0 } };
+  const vanFix = { pos: V(), color: 0xfff3da, power: 1, outdoor: true, van: true, spot: { aim: V(), angle: 0.39, I: 0 } };   // 二轮：车灯收窄，地面光斑有硬芯+软边层次
   const _wc = new THREE.Color();
   P.OUT = OUT;
   const _rd = new THREE.Vector3();
@@ -965,7 +1166,7 @@ export function createPrologue(api) {
     };
     if (on) {
       const v = W.van;
-      if (v.lights > 0.05 && S.vanHeads) for (const h of S.vanHeads) put(h, 0xfff1d6, 1.8 * v.lights, S.vanFwd, Math.cos(0.42));
+      if (v.lights > 0.05 && S.vanHeads) for (const h of S.vanHeads) put(h, 0xfff3da, 2.5 * v.lights, S.vanFwd, Math.cos(0.36));   // 二轮：湿地面车灯倒影加重、收窄
       // 灯表只有 8 格：车灯先占，固定灯按离镜头远近排
       const fx = outdoorFix.slice().sort((a, b) => a.pos.distanceToSquared(camera.position) - b.pos.distanceToSquared(camera.position));
       for (const f of fx) put(f.pos, f.color, f.glow);
@@ -991,7 +1192,7 @@ export function createPrologue(api) {
       if (v.lights > 0.5 && S.vanHeads) {
         vanFix.pos.lerpVectors(S.vanHeads[0], S.vanHeads[1], 0.5);
         const d = vanFix.pos.distanceToSquared(r2) * 0.45;
-        if (d < bd && d < 300) { bd = d; best = vanFix; vanFix.spot.aim.copy(vanFix.pos).addScaledVector(S.vanFwd, 12); vanFix.spot.I = 240 * v.lights; }
+        if (d < bd && d < 300) { bd = d; best = vanFix; vanFix.spot.aim.copy(vanFix.pos).addScaledVector(S.vanFwd, 12); vanFix.spot.I = 310 * v.lights; }
       }
       const k = sorted.indexOf(best); if (k >= 0) sorted.splice(k, 1);
     }
@@ -999,7 +1200,7 @@ export function createPrologue(api) {
     for (let i = 0; i < 4; i++) {
       const f = sorted[i + first], p = L.points[i];
       if (!f) { p.intensity = 0; continue; }
-      p.position.copy(f.pos); p.color.setHex(f.color); p.distance = out ? (f.dist || 26) : 0; p.decay = 2;
+      p.position.copy(f.pos); p.color.setHex(f.color); p.distance = out ? (f.dist || 24) : 8; p.decay = 2;   // 二轮：室内点光截断 8m，不再把远处地面一起洗白
       p.intensity = (f.I || FIX_I) * (f.power ?? 1) * flick(f) * (out ? 1 : dim) * (out ? 1 : RT_GAIN);
     }
     for (const f of S.fixtures) if (f.lens) {
@@ -1009,19 +1210,19 @@ export function createPrologue(api) {
     // 主光（投影）：室内是离角色最近的那盏灯盘；室外是最近的探照灯
     const ks = L.keySpot;
     if (out) {
-      ks.position.copy(best.pos); ks.target.position.copy(best.spot.aim); ks.angle = best.spot.angle; ks.distance = 0; ks.decay = 2; ks.penumbra = best.van ? 0.35 : 0.5; ks.intensity = best.spot.I; ks.color.setHex(best.color);
+      ks.position.copy(best.pos); ks.target.position.copy(best.spot.aim); ks.angle = best.spot.angle; ks.distance = 0; ks.decay = 2; ks.penumbra = best.van ? 0.55 : 0.7; ks.intensity = best.spot.I; ks.color.setHex(best.color);
       ks.shadow.camera.far = 45;
       if (best.van) { L.vanL.intensity *= 0.35; L.vanR.intensity *= 0.35; }
       const ko = P.phase === 'end' && P.keyOverride; if (ko) { ks.position.copy(ko.pos); ks.target.position.copy(ko.aim); ks.angle = ko.angle; ks.penumbra = 0.6; ks.intensity = ko.I; ks.color.setHex(ko.color); }
-      // 月光：冷蓝、从树坡后面逆着打（勾轮廓）；天光只留一点点蓝，暗部保持黑
-      L.hemi.intensity = OUT.hemi; L.hemi.color.setHex(0x3c5278); L.hemi.groundColor.setHex(0x0c0e11);
-      L.moon.intensity = OUT.moon; L.moon.target.position.copy(cp); L.moon.position.copy(cp).addScaledVector(MOON_L, 60);
+      // 月光当人物主光：冷蓝侧逆勾轮廓；天光冷蓝抬暗部但不洗黑（原来 hemi 0.11 人物暗面全黑、亮面全黄）
+      L.hemi.intensity = OUT.hemi; L.hemi.color.setHex(0x46648f); L.hemi.groundColor.setHex(0x10151c);
+      L.moon.intensity = OUT.moon; L.moon.color.setHex(0xa9c2ec); L.moon.target.position.copy(cp); L.moon.position.copy(cp).addScaledVector(MOON_L, 60);
       scene.environment = S.envOut;      // 夜里的室外没有“白房间”可以反射：反射环境压到很暗
       scene.fog.color.setHex(0x09111c); scene.fog.density = OUT.fog;
     } else {
       const f = sorted[0];
       ks.position.copy(f.pos).setY(f.pos.y + 0.28); ks.target.position.set(f.pos.x, 0, f.pos.z + 0.001);
-      ks.angle = 1.25; ks.penumbra = 1; ks.distance = 0; ks.decay = 2; ks.color.setHex(f.color);
+      ks.angle = 0.92; ks.penumbra = 0.85; ks.distance = 0; ks.decay = 2; ks.color.setHex(f.color);   // 二轮：主光收角，灯下地面不再整片过曝、墙面留渐变
       ks.shadow.camera.far = 500;
       ks.intensity = (f.I || FIX_I) * (f.power ?? 1) * flick(f) * dim * RT_GAIN;
       L.hemi.intensity = HEMI_IN * dim; L.hemi.color.setHex(0xc9d2cc); L.hemi.groundColor.setHex(0x55594f); L.moon.intensity = 0;
@@ -1030,9 +1231,18 @@ export function createPrologue(api) {
     }
     if (BK.applied) BK.setGain(dim);
     // 机位补光：很弱、很近（4 m 内衰减完），只为了逆光时脸和病号服不变成一块黑剪影
+    // 二轮：室内 0.30→0.55 补 RT_GAIN 砍掉的人物光；室外冷蓝 0.62 把人物正面从暖灯里捞回来（冷底+暖边）
     const fl = L.fill;
-    // A线：室内补光原值 0.05（2 m 处约 0.0125）几乎无效，逆光时脸 / 手发黑 → 0.30；室外 OUT.fill 不变
-    if (fl) { fl.position.copy(camera.position).add(_c.set(0, 0.35, 0)); fl.intensity = out ? OUT.fill : 0.30; }
+    if (fl) { fl.position.copy(camera.position).add(_c.set(0, 0.35, 0)); fl.intensity = out ? OUT.fill : 0.55; fl.color.setHex(out ? 0xa9c4e8 : 0xdfe7ea); }
+    // 病号服淋雨变湿：出门后渐暗、粗糙度降（湿布贴身反一点光），回室内慢慢干；皮肤同步微湿
+    CHAR.wet += ((indoor(eleven.pos.x, eleven.pos.z) ? 0 : 1) - CHAR.wet) * Math.min(1, dt * 0.25);
+    if (CHAR.gown) {
+      const w = CHAR.wet;
+      CHAR.gown.color.setRGB(lerp(0.80, 0.50, w), lerp(0.85, 0.56, w), lerp(0.95, 0.68, w));
+      CHAR.gown.roughness = lerp(0.97, 0.7, w); CHAR.gown.envMapIntensity = lerp(0.16, 0.38, w);
+      CHAR.gown.sheen = lerp(0.65, 0.3, w);
+    }
+    if (CHAR.skin) { CHAR.skin.roughness = lerp(0.68, 0.5, CHAR.wet); CHAR.skin.envMapIntensity = lerp(0.3, 0.45, CHAR.wet); }
     // 眼睛适应：出了门曝光慢慢抬起来（夜里室外的光只有室内的几十分之一）
     const expT = out ? OUT.expo : 1;
     P.expo = P.expo == null ? expT : P.expo + (expT - P.expo) * Math.min(1, dt * 0.8);
@@ -1490,7 +1700,8 @@ export function createPrologue(api) {
     [S.lights.vanL, S.lights.vanR].forEach((sp, i) => {
       const hp = van.userData.heads[i].getWorldPosition(_a);
       S.vanHeads[i].copy(hp);
-      sp.position.copy(hp); sp.target.position.copy(hp).addScaledVector(fwd, 10); sp.intensity = on * 35;
+      sp.position.copy(hp); sp.target.position.copy(hp).addScaledVector(fwd, 10); sp.intensity = on * 58;   // 二轮：车灯芯更亮更窄
+      sp.angle = 0.36; sp.penumbra = 0.65; sp.color.setHex(0xfff3da);
       const cn = S.vanCones[i]; cn.visible = on > 0.05; cn.position.copy(hp); cn.quaternion.setFromUnitVectors(V(0, -1, 0), fwd);
     });
     v.engine += ((v.running ? 0.32 : 0) - v.engine) * Math.min(1, dt);
@@ -2175,6 +2386,7 @@ export function createPrologue(api) {
     updatePlayer(dt);
     // 念力时手抖（透支越多抖得越厉害）
     if (TK.holding && eleven.bones) for (const b of [eleven.bones.forearmL, eleven.bones.forearmR]) if (b) { const k = 0.01 + TK.strain * 0.05; b.rotateX((Math.random() - 0.5) * k); b.rotateZ((Math.random() - 0.5) * k); }
+    lifeOverlay(dt);   // 二轮：呼吸/重心/头微动叠在动捕之后（相机/判定之前，不影响玩法）
     updateWorld(dt);
     updateCamera(dt);
     TK.cand = TK.allowed && !TK.holding ? tkPick() : TK.target;   // 审计修复：候选在相机更新后算，不再晚一帧

@@ -31,11 +31,12 @@ export function createPost(renderer) {
   const pass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qScene, qCam); };
 
   const bright = new THREE.ShaderMaterial({
-    uniforms: { tSrc: { value: null }, uTh: { value: 1.55 } },   // 1.4 → 1.55：灯盘 / 屏幕边缘的光晕不再往外溢
+    uniforms: { tSrc: { value: null }, uTh: { value: 1.12 } },   // r4：1.55 → 1.12，灯盘/探照灯/CRT 都进泛光，软膝盖分层不糊屏
     vertexShader: VERT,
     fragmentShader: `uniform sampler2D tSrc; uniform float uTh; varying vec2 vUv;
       void main(){ vec3 c = texture2D(tSrc, vUv).rgb; float l = max(c.r, max(c.g, c.b));
-        gl_FragColor = vec4(min(c * smoothstep(uTh, uTh * 2.4, l), vec3(6.)), 1.); }`,
+        float k = smoothstep(uTh, uTh * 2.0, l); k *= k * (3. - 2. * k);
+        gl_FragColor = vec4(min(c * k, vec3(6.)), 1.); }`,
     depthTest: false, depthWrite: false,
   });
   const blur = new THREE.ShaderMaterial({
@@ -53,8 +54,8 @@ export function createPost(renderer) {
       tSrc: { value: null }, tDepth: { value: null }, tBloom: { value: null },
       uRes: { value: new THREE.Vector2() }, uNear: { value: 0.05 }, uFar: { value: 200 },
       uFocus: { value: 3 }, uAperture: { value: 0 }, uTime: { value: 0 },
-      uStrain: { value: 0 }, uRed: { value: 0 }, uExposure: { value: 1 }, uGrain: { value: 0.06 },
-      uBloom: { value: 0.48 }, uFade: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
+      uStrain: { value: 0 }, uRed: { value: 0 }, uExposure: { value: 1 }, uGrain: { value: 0.05 },
+      uBloom: { value: 0.6 }, uFade: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
       uFull: { value: new THREE.Vector2() },
       uTK: { value: 0 }, uFail: { value: 0 },        // 念力绿色滤镜 / 任务失败褪色（0..1）
     },
@@ -72,36 +73,41 @@ export function createPost(renderer) {
         // 念力透支：从边缘往里糊
         float edge = smoothstep(0.06, 0.32, r2) * uStrain;
         float c0 = max(coc(uv), edge);
-        // 色散：越靠边越明显
-        float ca = (0.0012 + 0.004 * uStrain) * r2 * 4.;
+        // 色散：越靠边越明显（r4 收敛：基础档减半，只在透支时张开）
+        float ca = (0.0006 + 0.004 * uStrain) * r2 * 4.;
         vec3 col;
-        // 弥散圈不到一个像素就不做景深（夜景远处一大片都是这种：省掉 32 次采样）
-        if (c0 * 14. < 0.85) {
+        // 弥散圈不到一个像素就不做景深（夜景远处一大片都是这种：省掉采样）
+        if (c0 * 16. < 0.85) {
           col = vec3(texture2D(tSrc, uv + cc * ca).r, texture2D(tSrc, uv).g, texture2D(tSrc, uv - cc * ca).b);
         } else {
-          // 景深：16 个点的黄金角螺旋采样，半径 = 弥散圈
-          float rad = c0 * 14.; vec3 acc = vec3(0.); float wsum = 0.;
+          // 景深：16 个点的黄金角螺旋采样，半径 = 弥散圈（r4：14 → 16px 更糊；权重压掉"锐前景漏进糊背景"的边缘光晕）
+          float rad = c0 * 16.; vec3 acc = texture2D(tSrc, uv).rgb; float wsum = 1.;
           for (int i = 0; i < 16; i++) {
             float fi = float(i) + 0.5; float a = fi * 2.39996; float rr = sqrt(fi / 16.) * rad;
             vec2 o = vec2(cos(a), sin(a)) * rr * px;
-            float w = 0.5 + coc(uv + o);
+            float cs = coc(uv + o);
+            float w = mix(0.18, 1., smoothstep(0., c0, cs)) * (0.6 + 0.4 * cs);
             acc += texture2D(tSrc, uv + o).rgb * w; wsum += w;
           }
           col = acc / wsum;
         }
         col += texture2D(tBloom, uv).rgb * uBloom;
         col *= uExposure * uTint;
-        // 调色：暗部青、亮部暖，黑位抬一点
+        // r4 调色大改：室内（曝光≈1）冷青荧光、室外（曝光≈2）冷蓝夜 + 暖灯对比，一眼分得开
+        float outK = smoothstep(1.3, 1.9, uExposure);
+        col *= mix(vec3(0.94, 1.03, 1.0), vec3(0.92, 0.99, 1.1), outK);   // 室内偏青绿、室外偏蓝
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        col = mix(col, col * vec3(0.86, 1.02, 1.06), smoothstep(0.5, 0., l) * 0.55);
-        col = mix(col, col * vec3(1.06, 1.0, 0.9), smoothstep(0.4, 1.4, l) * 0.4);
+        col = mix(vec3(l), col, 1.16 - 0.1 * smoothstep(0.8, 2.2, l));      // 中间调饱和拉起、高光收回
+        col = mix(col, col * mix(vec3(0.76, 1.05, 1.08), vec3(0.7, 0.94, 1.22), outK), smoothstep(0.55, 0., l) * 0.72);   // 暗部青 / 冷蓝
+        col = mix(col, col * vec3(1.12, 1.0, 0.82), smoothstep(0.35, 1.5, l) * mix(0.45, 0.65, outK));                    // 高光暖（室外探照灯更暖）
+        col *= 1.06;   // ACES 前曝光微抬，中间调打开
         col = aces(col);
         col = pow(col, vec3(1. / 2.2));
-        // 轻微 S 曲线（压暗部、提中间调对比），黑位只抬一点点
-        col = mix(col, col * col * (3. - 2. * col), 0.25);
-        col = col * 0.975 + 0.01;
-        // 死黑区：只在很暗的地方补一点（纯黑 0.01 → 0.022），中间调不动，阴影里还能看出地砖 / 桌腿
-        col += 0.012 * (1. - smoothstep(0.0, 0.14, dot(col, vec3(0.2126, 0.7152, 0.0722))));
+        // S 曲线加深（0.25 → 0.4）：对比一眼不同
+        col = mix(col, col * col * (3. - 2. * col), 0.4);
+        col = col * 0.982 + mix(vec3(0.004, 0.011, 0.011), vec3(0.002, 0.006, 0.014), outK);   // 黑位带青/蓝，不再是死灰
+        // 死黑区：只在很暗的地方补一点，中间调不动，阴影里还能看出地砖 / 桌腿
+        col += 0.01 * (1. - smoothstep(0.0, 0.14, dot(col, vec3(0.2126, 0.7152, 0.0722))));
         // 透支时去饱和
         float g = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(col, vec3(g), uStrain * 0.55 * smoothstep(0.0, 0.25, r2 + 0.05));
@@ -115,13 +121,16 @@ export function createPost(renderer) {
         col = mix(col, col * vec3(0.75, 0.98, 0.8), uTK * smoothstep(0.12, 0.55, r2) * 0.3);
         // 任务失败：褪成灰、压暗
         col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))) * 0.8, uFail);
-        // 暗角 + 颗粒 + 扫描线
-        col *= 1. - smoothstep(0.18, 0.75, r2) * (0.55 + uStrain * 0.4);
+        // 暗角（r4：起步更晚、落点更深，边缘带一点青）+ 细颗粒（暗部多亮部少）+ 扫描线弱化到几乎看不见
+        float vig = smoothstep(0.22, 0.85, r2) * (0.62 + uStrain * 0.35);
+        col *= 1. - vig; col += vec3(0.0, 0.006, 0.008) * vig * (1. - g);
         float n = hash(uv * uFull + fract(uTime * 7.3) * 91.7) - 0.5;
-        // 字幕带（画面下方 ~22%）颗粒 / 扫描线减到 45%，字幕边缘不被噪点啃
+        float n2 = hash(uv * uFull * 1.7 + 43.1 + fract(uTime * 5.9) * 57.3) - 0.5;
+        // 字幕带（画面下方 ~22%）颗粒减到 45%，字幕边缘不被噪点啃
         float sub = mix(0.45, 1., smoothstep(0.08, 0.22, uv.y));
-        col += n * uGrain * (1.1 - g) * sub;
-        col *= 1. - (0.015 - 0.015 * sin(uv.y * uFull.y * 1.5)) * sub;
+        float gAmt = uGrain * (1.3 - 1.05 * clamp(g, 0., 1.)) * sub;   // 暗部颗粒重、亮部几乎干净
+        col += vec3(n, n * 0.85 + n2 * 0.3, n * 0.7 + n2 * 0.45) * gAmt;   // 轻微彩色颗粒，不是均匀白噪
+        col *= 1. - (0.004 - 0.004 * sin(uv.y * uFull.y * 1.5)) * sub;
         col = mix(col, vec3(0.), uFade);
         gl_FragColor = vec4(col, 1.);
       }`,
@@ -156,9 +165,9 @@ export function createPost(renderer) {
       renderer.render(scene, camera);
       bright.uniforms.tSrc.value = main.texture; pass(bright, bloomA);
       const bw = bloomA.width, bh = bloomA.height;
-      for (let i = 0; i < 2; i++) {
-        blur.uniforms.tSrc.value = bloomA.texture; blur.uniforms.uDir.value.set(1 / bw * (1 + i), 0); pass(blur, bloomB);
-        blur.uniforms.tSrc.value = bloomB.texture; blur.uniforms.uDir.value.set(0, 1 / bh * (1 + i)); pass(blur, bloomA);
+      for (let i = 0; i < 3; i++) {   // r4：三档半径（1/2/4）光晕有层次；四分之一分辨率，多两遍很便宜
+        blur.uniforms.tSrc.value = bloomA.texture; blur.uniforms.uDir.value.set(1 / bw * (1 << i), 0); pass(blur, bloomB);
+        blur.uniforms.tSrc.value = bloomB.texture; blur.uniforms.uDir.value.set(0, 1 / bh * (1 << i)); pass(blur, bloomA);
       }
       U.tSrc.value = main.texture; U.tDepth.value = main.depthTexture; U.tBloom.value = bloomA.texture;
       U.uRes.value.set(size.x, size.y); U.uNear.value = camera.near; U.uFar.value = camera.far;

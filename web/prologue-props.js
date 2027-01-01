@@ -18,14 +18,14 @@ export function propMaterials() {
   M.blackPl = new THREE.MeshStandardMaterial({ color: 0x141516, roughness: 0.45 });
   M.knob = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.3, metalness: 0.2 });
   M.reel = new THREE.MeshStandardMaterial({ color: 0x8c9296, roughness: 0.3, metalness: 0.9, side: THREE.DoubleSide });
-  M.tape = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.35 });
-  M.cable = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 });
-  M.cableG = new THREE.MeshStandardMaterial({ color: 0x5d6a52, roughness: 0.6 });
-  M.cableR = new THREE.MeshStandardMaterial({ color: 0x7a2a22, roughness: 0.6 });
+  M.tape = new THREE.MeshStandardMaterial({ color: 0x1c110a, roughness: 0.28 });   // r4：磁带卷压暗 + 一点光泽，盘面才有层次
+  M.cable = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.45 });
+  M.cableG = new THREE.MeshStandardMaterial({ color: 0x5f7a4a, roughness: 0.45 });   // r4：跳线颜色拉饱和，暗处也读得出红/绿
+  M.cableR = new THREE.MeshStandardMaterial({ color: 0x9c3324, roughness: 0.45 });
   M.paper = new THREE.MeshStandardMaterial({ color: 0xefeadb, roughness: 0.95 });
-  M.mug = new THREE.MeshStandardMaterial({ color: 0x8a2c22, roughness: 0.4 });
-  M.phone = new THREE.MeshStandardMaterial({ color: 0x5a5148, roughness: 0.4 });
-  M.glassCRT = new THREE.MeshStandardMaterial({ color: 0x0a0d0c, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.22, envMapIntensity: 2.2, depthWrite: false });
+  M.mug = new THREE.MeshStandardMaterial({ color: 0x9c3226, roughness: 0.32 });
+  M.phone = new THREE.MeshStandardMaterial({ color: 0x232120, roughness: 0.28 });   // r4：黑电木电话（原灰棕像块橡皮）
+  M.glassCRT = new THREE.MeshStandardMaterial({ color: 0x0a0d0c, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.13, envMapIntensity: 2.6, depthWrite: false });
   M.ledR = new THREE.MeshBasicMaterial({ color: 0xff3020 }); M.ledG = new THREE.MeshBasicMaterial({ color: 0x40ff70 }); M.ledA = new THREE.MeshBasicMaterial({ color: 0xffb030 });
   for (const m of [M.ledR, M.ledG, M.ledA]) m.color.multiplyScalar(0.5);   // 指示灯降亮：别比灯盘还抢眼
   M.meter = (() => {
@@ -69,7 +69,8 @@ export function labifyProps(M) {
       g2.strokeStyle = '#101010'; g2.lineWidth = 4.5; g2.beginPath(); g2.moveTo(128, 136); g2.lineTo(nx, ny); g2.stroke();
       const t = new THREE.CanvasTexture(c2); t.colorSpace = THREE.SRGBColorSpace;
       const m = new THREE.MeshStandardMaterial({ map: t, color: col, roughness: 0.35, emissive: 0xffe2a0, emissiveMap: t, emissiveIntensity: ei }); m.userData.bakeEmit = 0.12; return m; };   // bakeEmit 不动：和已烘焙 lightmap 一致
-    M.meterVar = [[1.24, 0x857a5f, 0.015], [1.36, 0x7b7158, 0.010], [1.47, 0x8a7f63, 0.020], [1.58, 0x807559, 0.006], [1.70, 0x877c60, 0.014]].map(mkVar); M.meter = M.meterVar[1]; M.meterN = 0; }
+    // r4：玻璃后机柜在截图里是一排米色方盒——表盘背光抬一档（0.01 级 → 0.05 级），暗处读得出表盘；仍远低于指示灯，不抢
+    M.meterVar = [[1.24, 0x9a8f70, 0.07], [1.36, 0x8f8468, 0.05], [1.47, 0xa29474, 0.09], [1.58, 0x948a6c, 0.04], [1.70, 0x9e9372, 0.06]].map(mkVar); M.meter = M.meterVar[1]; M.meterN = 0; }
   // 面板：横向拉丝 + 边缘发暗 + 几道亮划痕 + 手摸的油亮斑（面板每面 UV 0..1，横向拉伸也不怕）
   { const [c, g] = cvs(512, 128), R = lrng(2287);
     g.fillStyle = '#d6d6d4'; g.fillRect(0, 0, 512, 128);
@@ -79,14 +80,35 @@ export function labifyProps(M) {
     for (let i = 0; i < 5; i++) { const x = R() * 512, y = R() * 128, r = 10 + R() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 128); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     M.panel.map = t; M.panel.needsUpdate = true; }
-  // 指示灯：每种颜色三档亮度（0.42 / 0.30 / 0.20，原来统一 0.5）+ 熄灭的灯
-  M.ledVar = [0xff3020, 0x40ff70, 0xffb030].map(hx => [0.6, 0.42, 0.26].map(k => { const m = new THREE.MeshBasicMaterial({ color: hx }); m.color.multiplyScalar(k); return m; }));
-  M.ledOff = new THREE.MeshStandardMaterial({ color: 0x2a1d16, roughness: 0.3 });
-  // 丝印标签图集：4 列 × 8 行，米白字、透明底
-  { const [c, g] = cvs(512, 128); g.clearRect(0, 0, 512, 128); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 12px "DIN Condensed", "Arial Narrow", Arial, sans-serif';
-    LABELS.forEach((t, i) => g.fillText(t, (i % 4) * 128 + 64, ((i / 4) | 0) * 16 + 8.5));
+  // r4：面板底色压深压冷（0x4a4f4d → 0x30373b），和米色机柜/黑旋钮三方拉开；微自发光保证玻璃后暗处仍读得出面板面
+  M.panel.color.set(0x30373b); M.panel.roughness = 0.42; M.panel.emissive = new THREE.Color(0x0b100f);
+  M.beigeDark.color.set(0x7d7460);
+  M.knob.color.set(0x2a2a2c);   // 旋钮比面板亮一档，侧面接光不再和面板糊成一片
+  // 旋钮滚花：圆柱侧面 UV 横向绕一圈，竖条纹 = 滚花（map 压暗条 + bump）
+  { const [c, g] = cvs(128, 32); for (let x = 0; x < 128; x += 4) { g.fillStyle = '#5a5a5a'; g.fillRect(x, 0, 2, 32); g.fillStyle = '#c8c8c8'; g.fillRect(x + 2, 0, 2, 32); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.x = 3;
+    M.knob.bumpMap = t; M.knob.bumpScale = 0.6; M.knob.needsUpdate = true; }
+  M.pointer = new THREE.MeshBasicMaterial({ color: 0xe8e2cc }); M.pointer.color.multiplyScalar(0.62);   // 旋钮指针线：微光，暗处可读
+  // 旋钮刻度环：0..270° 刻线 + 数字位，贴在面板上（透明底）
+  { const [c, g] = cvs(128, 128); g.clearRect(0, 0, 128, 128); g.strokeStyle = '#e6e0ca'; g.lineCap = 'round';
+    for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.75 + i * 0.15), L = i % 5 ? 7 : 12; g.lineWidth = i % 5 ? 2.5 : 4;
+      g.beginPath(); g.moveTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); g.lineTo(64 + Math.cos(a) * (58 - L), 64 + Math.sin(a) * (58 - L)); g.stroke(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    M.label = new THREE.MeshStandardMaterial({ map: t, color: 0xd9d4c4, alphaTest: 0.35, roughness: 0.6 }); }
+    M.scaleRing = new THREE.MeshStandardMaterial({ map: t, color: 0xd8d2bc, alphaTest: 0.3, roughness: 0.6, emissive: 0x1a1c16, emissiveMap: t }); }
+  // 指示灯：每种颜色三档亮度（r4 抬档 0.95/0.62/0.38，玻璃后也要亮得出来）+ 熄灭的灯 + 辉光片材质
+  M.ledVar = [0xff3020, 0x40ff70, 0xffb030].map(hx => [0.95, 0.62, 0.38].map(k => { const m = new THREE.MeshBasicMaterial({ color: hx }); m.color.multiplyScalar(k); return m; }));
+  M.ledOff = new THREE.MeshStandardMaterial({ color: 0x2a1d16, roughness: 0.3 });
+  { const [c, g] = cvs(64, 64); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(0.35, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c);
+    M.ledHalo = [0xff4030, 0x50ff80, 0xffb840].map(hx => [0.5, 0.32, 0.18].map(o =>
+      new THREE.MeshBasicMaterial({ map: t, color: hx, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false }))); }
+  M.crtFrame = new THREE.MeshStandardMaterial({ color: 0x2b2e2c, roughness: 0.5 });   // r4：CRT 前框深炭，屏幕才跳得出来
+  // 丝印标签图集：4 列 × 8 行（r4：字号 12 → 22、图集翻倍，标签放大加对比 + 微自发光）
+  { const [c, g] = cvs(512, 256); g.clearRect(0, 0, 512, 256); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 22px "DIN Condensed", "Arial Narrow", Arial, sans-serif';
+    LABELS.forEach((t, i) => g.fillText(t, (i % 4) * 128 + 64, ((i / 4) | 0) * 32 + 16.5));
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    M.label = new THREE.MeshStandardMaterial({ map: t, color: 0xf4efdc, alphaTest: 0.3, roughness: 0.6, emissive: 0x23241c, emissiveMap: t }); }
   // CRT 后壳：散热槽（侧面 / 顶面）、背面铭牌 + 螺丝；法线贴图让槽有深度
   { const mk = back => { const [c, g] = cvs(256, 256), [hc, hg] = cvs(256, 256), R = lrng(back ? 611 : 977);
       g.fillStyle = back ? '#cdc7b5' : '#f2f0ea'; g.fillRect(0, 0, 256, 256); hg.fillStyle = '#c0c0c0';   // r2：背板底色压一档，铭牌才和底色分得开 hg.fillRect(0, 0, 256, 256);
@@ -107,6 +129,29 @@ export function labifyProps(M) {
       ng.putImageData(img, 0, 0);
       return new THREE.MeshStandardMaterial({ color: 0x8a8270, map, normalMap: new THREE.CanvasTexture(nc), roughness: 0.6 }); };
     M.crtVent = mk(false); M.crtBack = mk(true); }
+  // r4 桌面杂物材质：拨号盘（指孔圈 + 数字）、记录纸（横线 + 红边线 + 手写潦草）、键帽两色、铅笔
+  { const [c, g] = cvs(128, 128); g.fillStyle = '#1c1b1a'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#e8e2d0'; g.beginPath(); g.arc(64, 64, 30, 0, TAU); g.fill();
+    g.fillStyle = '#33302a'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.fillText('LAB', 64, 60); g.fillText('EXT 011', 64, 76);
+    for (let i = 0; i < 10; i++) { const a = -0.6 - i * 0.52, x = 64 + Math.cos(a) * 48, y = 64 + Math.sin(a) * 48;
+      g.fillStyle = '#0e0d0c'; g.beginPath(); g.arc(x, y, 10, 0, TAU); g.fill();
+      g.strokeStyle = '#8f8a7c'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10, 0, TAU); g.stroke();
+      g.fillStyle = '#e8e2d0'; g.font = 'bold 10px Arial'; g.fillText(String((i + 1) % 10), 64 + Math.cos(a) * 61, 64 + Math.sin(a) * 61 + 3); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    M.dial = new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 }); }
+  { const [c, g] = cvs(256, 340), R = lrng(881); g.fillStyle = '#f0ead8'; g.fillRect(0, 0, 256, 340);
+    g.strokeStyle = 'rgba(90,110,140,.5)'; g.lineWidth = 1;
+    for (let y = 44; y < 330; y += 22) { g.beginPath(); g.moveTo(14, y); g.lineTo(242, y); g.stroke(); }
+    g.strokeStyle = 'rgba(180,70,60,.55)'; g.beginPath(); g.moveTo(38, 0); g.lineTo(38, 340); g.stroke();
+    g.strokeStyle = 'rgba(40,45,70,.75)'; g.lineWidth = 1.6; g.lineCap = 'round';
+    for (let r = 0; r < 9; r++) { let x = 46; const y = 38 + r * 22; g.beginPath(); g.moveTo(x, y);
+      while (x < 150 + R() * 80) { x += 5 + R() * 9; g.lineTo(x, y - 2 - R() * 6); } g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    M.notePaper = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }); }
+  M.keyDark = new THREE.MeshStandardMaterial({ color: 0x3a3835, roughness: 0.5 });
+  M.keyLight = new THREE.MeshStandardMaterial({ color: 0xb9b09a, roughness: 0.55 });
+  M.keyRed = new THREE.MeshStandardMaterial({ color: 0x8a2c22, roughness: 0.5 });
+  M.pencil = new THREE.MeshStandardMaterial({ color: 0xc8a028, roughness: 0.6 });
   return M;
 }
 const _labelGeo = new Map();
@@ -158,19 +203,26 @@ function taperBox(w, h, d, r, k) {
   P.needsUpdate = N.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
   return g;
 }
-// 旋钮：带一圈刻线的小黑旋钮（面朝 +z）
+// 旋钮（r4 立体化）：刻度环 + 裙边 + 滚花深筒 + 铝盖 + 粗指针线，指针角度各异（面朝 +z）
 export function knob(parent, M, x, y, z, r = 0.012) {
   // 软投影：灯在头顶，影子落在面板上、旋钮偏下一点
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(r * 3.4, r * 3.8), blobMaterial(0.55)); sh.position.set(x + r * 0.12, y - r * 0.5, z + 0.0008); sh.renderOrder = 1; sh.userData.prop = true; parent.add(sh);
-  add(parent, new THREE.CylinderGeometry(r * 1.22, r * 1.32, r * 0.32, 18), M.knob, x, y, z + r * 0.16, Math.PI / 2);   // 底座裙边
-  const k = add(parent, new THREE.CylinderGeometry(r * 0.72, r * 0.92, r * 1.25, 18), M.knob, x, y, z + r * 0.32 + r * 0.625, Math.PI / 2);   // 前小后大，侧面接得到光
-  add(parent, new THREE.BoxGeometry(r * 0.16, r * 0.62, 0.0015), M.alu, x, y + r * 0.36, z + r * 1.57 + 0.0008);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(r * 3.6, r * 4.0), blobMaterial(0.6)); sh.position.set(x + r * 0.12, y - r * 0.55, z + 0.0008); sh.renderOrder = 1; sh.userData.prop = true; parent.add(sh);
+  if (M.scaleRing) add(parent, new THREE.PlaneGeometry(r * 3.1, r * 3.1), M.scaleRing, x, y, z + 0.0012).castShadow = false;   // 刻度环
+  add(parent, new THREE.CylinderGeometry(r * 1.18, r * 1.3, r * 0.34, 20), M.blackPl, x, y, z + r * 0.17, Math.PI / 2);   // 底座裙边（黑，和滚花筒分层）
+  const k = add(parent, new THREE.CylinderGeometry(r * 0.78, r * 0.98, r * 1.55, 24), M.knob, x, y, z + r * 0.34 + r * 0.775, Math.PI / 2);   // 深筒前小后大，侧面接光
+  add(parent, new THREE.CylinderGeometry(r * 0.8, r * 0.8, r * 0.16, 24), M.alu, x, y, z + r * 1.89 + r * 0.08, Math.PI / 2);   // 铝盖
+  const ang = Math.sin(x * 127.1 + y * 311.7) * 2.2;   // 确定性伪随机指针角（不动模块 rnd 序列）
+  const p = add(parent, new THREE.BoxGeometry(r * 0.2, r * 0.95, 0.002), M.pointer || M.alu, x - Math.sin(ang) * r * 0.34, y + Math.cos(ang) * r * 0.34, z + r * 2.05 + 0.001);
+  p.rotation.z = ang; p.castShadow = false;
   return k;
 }
-// 拨杆开关
+// 拨杆开关（r4：加长加粗 + 球头 + 上下状态各异）
 export function toggle(parent, M, x, y, z) {
-  add(parent, cyl(0.006, 0.006, 10), M.alu, x, y, z + 0.003, Math.PI / 2);
-  add(parent, new THREE.CylinderGeometry(0.0018, 0.0025, 0.022, 6), M.alu, x, y + 0.006, z + 0.012, Math.PI / 2 - 0.5);
+  add(parent, cyl(0.0068, 0.007, 12), M.alu, x, y, z + 0.0035, Math.PI / 2);
+  const up = Math.sin(x * 271.3 + y * 97.7) > -0.2 ? 1 : -1, tilt = 0.55 * up;
+  const lv = add(parent, new THREE.CylinderGeometry(0.0026, 0.0036, 0.03, 8), M.alu, x, y + Math.sin(tilt) * 0.013, z + 0.007 + Math.cos(tilt) * 0.013, Math.PI / 2 - tilt);
+  add(parent, new THREE.SphereGeometry(0.0048, 10, 8), M.blackPl, x, y + Math.sin(tilt) * 0.028, z + 0.007 + Math.cos(tilt) * 0.028);
+  return lv;
 }
 
 // CRT 显示器：screenMat 一般是 MeshBasicMaterial（画布贴图），屏幕面朝 +z
@@ -205,16 +257,28 @@ export function crtMonitor(M, screenMat, { w = 0.46, h = 0.4, d = 0.44 } = {}) {
       add(g, geo, M.crtVent, 0, 0, 0).castShadow = false; }
     add(g, rb(w * 0.12, h * 0.05, 0.035, 0.006), M.beigeDark, 0, yc - Hh * k * 0.31, zc - D / 2 - 0.016);
   }
-  add(g, rb(w * 0.96, h * 0.92, 0.04, 0.012), M.beigeDark, 0, h / 2, d * 0.07);          // 前框
+  add(g, rb(w * 0.96, h * 0.92, 0.04, 0.012), M.crtFrame || M.beigeDark, 0, h / 2, d * 0.07);          // 前框（r4 深炭）
   // 弧面屏：球面的一小块
   const R = 0.9, sw = w * 0.74, sh = h * 0.6;
   const phi = sw / R, th = sh / R;
   const scrG = new THREE.SphereGeometry(R, 20, 14, Math.PI / 2 - phi / 2, phi, Math.PI / 2 - th / 2, th);
   scrG.translate(0, 0, -R);                                   // 球面这一小块的 UV 本来就是 0..1，正面朝 +z
   const scr = new THREE.Mesh(scrG, screenMat); scr.position.set(0, h * 0.53, d * 0.095); g.add(scr);
+  if (M.lab) {   // r4：扫描线 + 边缘压暗 + 左上斜反光条，贴在弧面上（内容亮度层次 + 玻璃感）
+    if (!M.crtOverlay) { const [c, g2] = cvs(256, 192); g2.clearRect(0, 0, 256, 192);
+      for (let y = 0; y < 192; y += 3) { g2.fillStyle = 'rgba(0,0,0,.20)'; g2.fillRect(0, y, 256, 1); }
+      const vg = g2.createRadialGradient(128, 96, 60, 128, 96, 175); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.42)');
+      g2.fillStyle = vg; g2.fillRect(0, 0, 256, 192);
+      const rf = g2.createLinearGradient(0, 0, 256, 192); rf.addColorStop(0, 'rgba(210,230,225,.20)'); rf.addColorStop(0.32, 'rgba(210,230,225,.05)'); rf.addColorStop(0.5, 'rgba(210,230,225,0)');
+      g2.fillStyle = rf; g2.fillRect(0, 0, 256, 192);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      M.crtOverlay = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }); }
+    const ov = new THREE.Mesh(scrG, M.crtOverlay); ov.position.copy(scr.position); ov.position.z += 0.0016; ov.renderOrder = 2; g.add(ov);
+  }
   const gl = new THREE.Mesh(scrG, M.glassCRT); gl.position.copy(scr.position); gl.position.z += 0.003; gl.renderOrder = 3; g.add(gl);
-  for (let i = 0; i < 3; i++) knob(g, M, -w * 0.3 + i * 0.05, h * 0.12, d * 0.09, 0.009);
-  add(g, rb(0.05, 0.012, 0.004, 0.002), M.ledG, w * 0.33, h * 0.12, d * 0.092).castShadow = false;
+  for (let i = 0; i < 3; i++) knob(g, M, -w * 0.3 + i * 0.062, h * 0.12, d * 0.09, 0.013);
+  add(g, new THREE.SphereGeometry(0.007, 12, 8), M.ledG, w * 0.33, h * 0.12, d * 0.094).castShadow = false;   // 电源灯穹顶
+  add(g, new THREE.TorusGeometry(0.0085, 0.0022, 6, 16), M.alu, w * 0.33, h * 0.12, d * 0.092).castShadow = false;
   // 接触阴影：压在桌面 / 推车顶上
   { const b = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.12, d * 1.35), blobMaterial(0.6)); b.rotation.x = -Math.PI / 2; b.position.set(0, 0.0015, -d * 0.48); b.renderOrder = 1; b.userData.prop = true; g.add(b); }
   g.userData.screen = scr;
@@ -228,19 +292,23 @@ export function reelDeck(M, { w = 0.56, h = 0.62 } = {}) {
   // r3：序章控制室里录音机背对试验室、后仰迎着顶灯 → 原来是一整块 0.5 m 的亮米色平板（brief 里说的"中间 CRT 白背板"其实是它）
   //   和 CRT 后壳一致：深一号机壳 + 背板贴散热槽 / 铭牌 / 螺丝（prop，不进图集；不调用 rnd）
   if (M.lab && M.crtBack) add(g, new THREE.PlaneGeometry(w * 0.92, h * 0.92), M.crtBack, 0, 0, -0.2 - 0.0012, 0, Math.PI, 0).castShadow = false;
-  add(g, new THREE.BoxGeometry(w * 0.96, h * 0.95, 0.008), M.alu, 0, 0, 0.004);
+  add(g, new THREE.BoxGeometry(w * 0.96, h * 0.95, 0.008), M.lab ? M.panel : M.alu, 0, 0, 0.004);   // r4：前面板深色，铝盘/磁带才跳得出来
   // 带三个窗口的磁带盘：外圈 + 3 根辐条 + 毂 + 磁带卷
   const ringShape = new THREE.Shape(); ringShape.absarc(0, 0, 0.135, 0, TAU, false);
   const hole = new THREE.Path(); hole.absarc(0, 0, 0.122, 0, TAU, true); ringShape.holes.push(hole);
   const ringG = new THREE.ExtrudeGeometry(ringShape, { depth: 0.004, bevelEnabled: false, curveSegments: 28 });
   for (const sx of [-1, 1]) {
     const r = new THREE.Group(); r.position.set(sx * w * 0.24, h * 0.18, 0.02); g.add(r);
-    add(r, cyl(0.085 + rnd() * 0.02, 0.012, 28), M.tape, 0, 0, 0.012, Math.PI / 2);      // 磁带卷
+    const tapeR = 0.085 + rnd() * 0.02;
+    add(r, cyl(tapeR, 0.012, 28), M.tape, 0, 0, 0.012, Math.PI / 2);      // 磁带卷
+    add(r, new THREE.TorusGeometry(tapeR - 0.004, 0.0022, 6, 36), M.reel, 0, 0, 0.019).castShadow = false;   // r4：带面外圈反光边
     for (const zz of [0, 0.024]) {
       add(r, ringG, M.reel, 0, 0, zz);
-      for (let k = 0; k < 3; k++) { const s = add(r, new THREE.BoxGeometry(0.018, 0.11, 0.004), M.reel, 0, 0, zz + 0.002); s.rotation.z = k * TAU / 3; s.geometry.translate(0, 0.0, 0); s.position.set(Math.sin(k * TAU / 3) * 0.065, Math.cos(k * TAU / 3) * 0.065, zz + 0.002); }
+      for (let k = 0; k < 3; k++) { const s = add(r, new THREE.BoxGeometry(0.03, 0.115, 0.0045), M.reel, 0, 0, zz + 0.002); s.rotation.z = k * TAU / 3; s.position.set(Math.sin(k * TAU / 3) * 0.065, Math.cos(k * TAU / 3) * 0.065, zz + 0.002); }   // r4：辐条加宽
     }
-    add(r, cyl(0.022, 0.03, 12), M.alu, 0, 0, 0.012, Math.PI / 2);
+    add(r, cyl(0.026, 0.032, 16), M.alu, 0, 0, 0.012, Math.PI / 2);       // 毂加大
+    add(r, cyl(0.011, 0.036, 12), M.blackPl, 0, 0, 0.014, Math.PI / 2);   // 毂芯
+    for (let k = 0; k < 3; k++) add(r, cyl(0.0035, 0.004, 8), M.blackPl, Math.sin(k * TAU / 3 + 0.5) * 0.017, Math.cos(k * TAU / 3 + 0.5) * 0.017, 0.029, Math.PI / 2).castShadow = false;
     reels.push(r);
   }
   // 磁头组 + 导轮 + 走带的磁带
@@ -248,11 +316,13 @@ export function reelDeck(M, { w = 0.56, h = 0.62 } = {}) {
   for (const sx of [-1, 1]) add(g, cyl(0.012, 0.025, 12), M.alu, sx * 0.11, -h * 0.07, 0.025, Math.PI / 2);
   for (const sx of [-1, 1]) { const t = add(g, new THREE.BoxGeometry(0.003, 0.16, 0.006), M.tape, sx * 0.17, h * 0.03, 0.03); t.rotation.z = sx * 0.6; }
   add(g, new THREE.BoxGeometry(0.22, 0.003, 0.006), M.tape, 0, -h * 0.04, 0.032);
-  // 走带键 + 两块 VU 表
-  const cols = [M.blackPl, M.blackPl, M.ledR, M.blackPl, M.blackPl];
-  for (let i = 0; i < 5; i++) add(g, rb(0.04, 0.022, 0.016, 0.003), i === 2 ? M.ledR : cols[i], -0.1 + i * 0.05, -h * 0.32, 0.012);
-  for (const sx of [-1, 1]) add(g, new THREE.PlaneGeometry(0.09, 0.045), M.meter, sx * 0.17, -h * 0.2, 0.009).castShadow = false;
-  for (let i = 0; i < 4; i++) knob(g, M, -0.18 + i * 0.12, -h * 0.42, 0.008, 0.01);
+  // 走带键 + 两块 VU 表（r4：键加大、录音键红；VU 加大加框）
+  for (let i = 0; i < 5; i++) add(g, rb(0.046, 0.028, 0.02, 0.004), i === 2 ? (M.keyRed || M.ledR) : M.blackPl, -0.11 + i * 0.055, -h * 0.32, 0.014);
+  for (const sx of [-1, 1]) {
+    add(g, rb(0.125, 0.068, 0.012, 0.004), M.blackPl, sx * 0.17, -h * 0.2, 0.01);
+    add(g, new THREE.PlaneGeometry(0.112, 0.056), M.meterVar ? M.meterVar[(M.meterN++) % M.meterVar.length] : M.meter, sx * 0.17, -h * 0.2, 0.017).castShadow = false;
+  }
+  for (let i = 0; i < 4; i++) knob(g, M, -0.18 + i * 0.12, -h * 0.42, 0.008, 0.015);
   g.userData.reels = reels;
   return g;
 }
@@ -283,16 +353,16 @@ export function rackPanel(M, w, h, kind = 'knobs', leds = []) {
 }
 
 // 序章版面板内容：旋钮上方有丝印标签、拨杆开关带六角螺母和软投影、指示灯分组 + 亮度不一 + 有几颗不亮、VU 表有黑框
-function labLabel(g, M, x, y, z, w = 0.034, h = 0.0085) { const m = add(g, labelGeo((M.labR() * LABELS.length) | 0, w, h), M.label, x, y, z); m.castShadow = false; return m; }
+function labLabel(g, M, x, y, z, w = 0.052, h = 0.013) { const m = add(g, labelGeo((M.labR() * LABELS.length) | 0, w, h), M.label, x, y, z); m.castShadow = false; return m; }   // r4：标签放大 ~1.5×
 function labPanel(g, M, w, h, kind, leds) {
   const R = M.labR;
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const sl = add(g, new THREE.BoxGeometry(0.006, 0.0012, 0.001), M.blackPl, sx * w * 0.45, sy * h * 0.38, 0.0087, 0, 0, R() * Math.PI); sl.castShadow = false; }   // 螺丝的一字槽
   if (kind === 'knobs') {
     const n = Math.max(2, Math.floor(w / 0.09));
     for (let i = 0; i < n; i++) {
-      const x = -w * 0.4 + i * (w * 0.8 / (n - 1)), r = 0.011 + (i % 3 === 0 ? 0.004 : 0);
-      knob(g, M, x, h * 0.1, 0.006, r);
-      labLabel(g, M, x, h * 0.1 + r * 1.32 + 0.0075, 0.0062);
+      const x = -w * 0.4 + i * (w * 0.8 / (n - 1)), r = 0.016 + (i % 3 === 0 ? 0.006 : 0);   // r4：旋钮加大 ~1.45×
+      knob(g, M, x, h * 0.08, 0.006, r);
+      labLabel(g, M, x, h * 0.08 + r * 1.62 + 0.009, 0.0062);
       toggle(g, M, x, -h * 0.22, 0.006);
       add(g, new THREE.CylinderGeometry(0.0078, 0.0078, 0.002, 6), M.alu, x, -h * 0.22, 0.0068, Math.PI / 2).castShadow = false;   // 六角螺母
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.016, 0.024), blobMaterial(0.4)); sh.position.set(x + 0.001, -h * 0.22 - 0.009, 0.0062); sh.renderOrder = 1; sh.userData.prop = true; g.add(sh);
@@ -301,18 +371,28 @@ function labPanel(g, M, w, h, kind, leds) {
     for (let gp = 0; gp < 3; gp++) labLabel(g, M, -w * 0.42 + gp * w * 0.3 + w * 0.0825, h * 0.36, 0.0062, 0.05);
     for (let r = 0; r < 2; r++) for (let i = 0; i < 12; i++) {
       const x = -w * 0.42 + (i >> 2) * w * 0.3 + (i & 3) * w * 0.055, y = h * (0.12 - r * 0.3);
-      add(g, new THREE.RingGeometry(0.0062, 0.0095, 14), M.blackPl, x, y, 0.0068).castShadow = false;   // 灯座黑圈
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.024), blobMaterial(0.3)); sh.position.set(x + 0.0008, y - 0.0035, 0.0063); sh.renderOrder = 1; sh.userData.prop = true; g.add(sh);
-      const off = R() < 0.14, ci = R() < 0.55 ? 1 : (R() < 0.67 ? 2 : 0);
-      const m = add(g, new THREE.PlaneGeometry(0.011, 0.011), off ? M.ledOff : M.ledVar[ci][(R() * 3) | 0], x, y, 0.0075); m.castShadow = false;
-      if (!off) { m.userData.dyn = true; leds.push({ m, rate: 0.15 + R() * 2.4, ph: R() * 10 }); }
+      add(g, new THREE.TorusGeometry(0.0082, 0.0026, 6, 16), M.alu, x, y, 0.0072).castShadow = false;   // r4：铝灯罩圆环（原黑圈贴纸）
+      const off = R() < 0.14, ci = R() < 0.55 ? 1 : (R() < 0.67 ? 2 : 0), tier = (R() * 3) | 0;
+      const m = add(g, new THREE.SphereGeometry(0.0068, 12, 8), off ? M.ledOff : M.ledVar[ci][tier], x, y, 0.0078); m.castShadow = false; m.scale.z = 0.62;   // 灯穹顶
+      if (!off) {
+        m.userData.dyn = true; leds.push({ m, rate: 0.15 + R() * 2.4, ph: R() * 10 });
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.042, 0.042), M.ledHalo[ci][tier]);   // 辉光层次（加色，档位对应亮度）
+        halo.position.set(x, y, 0.0095); halo.renderOrder = 4; halo.userData.prop = true; g.add(halo);
+      }
     }
   } else if (kind === 'patch') {
-    for (let r = 0; r < 3; r++) { labLabel(g, M, -w * 0.47, h * (0.25 - r * 0.25), 0.0062, 0.022, 0.0075);
-      for (let i = 0; i < 14; i++) add(g, cyl(0.004, 0.004, 8), M.blackPl, -w * 0.42 + i * (w * 0.84 / 13), h * (0.25 - r * 0.25), 0.007, Math.PI / 2).castShadow = false; }
+    for (let r = 0; r < 3; r++) { labLabel(g, M, -w * 0.47, h * (0.25 - r * 0.25), 0.0062, 0.03, 0.01);
+      for (let i = 0; i < 14; i++) { const x = -w * 0.42 + i * (w * 0.84 / 13), y = h * (0.25 - r * 0.25);
+        add(g, new THREE.TorusGeometry(0.0052, 0.0018, 6, 12), M.alu, x, y, 0.0068).castShadow = false;   // r4：插孔铝环
+        add(g, cyl(0.0042, 0.005, 10), M.blackPl, x, y, 0.007, Math.PI / 2).castShadow = false;
+        if (R() < 0.3) {   // 插着的跳线插头：彩色筒 + 垂一小段线
+          const pm = [M.cableR, M.cableG, M.cable][(R() * 3) | 0];
+          add(g, new THREE.CylinderGeometry(0.005, 0.0062, 0.03, 10), pm, x, y - 0.004, 0.022, Math.PI / 2 - 0.28);
+          cable(g, M, new THREE.Vector3(x, y - 0.01, 0.034), new THREE.Vector3(x + (R() - 0.5) * 0.1, y - 0.09 - R() * 0.05, 0.045), 0.035, pm, 0.0032);
+        } } }
   } else if (kind === 'meters') {
     for (let i = 0; i < 3; i++) {
-      const mx = -w * 0.3 + i * w * 0.3, mw = w * 0.22, mh = h * 0.5;
+      const mx = -w * 0.3 + i * w * 0.3, mw = w * 0.25, mh = h * 0.62;   // r4：VU 表加大
       add(g, new THREE.PlaneGeometry(mw, mh), M.meterVar ? M.meterVar[(M.meterN++) % M.meterVar.length] : M.meter, mx, 0.02, 0.0075).castShadow = false;
       for (const [fw, fh, fx, fy] of [[mw + 0.008, 0.004, 0, mh / 2 + 0.002], [mw + 0.008, 0.004, 0, -mh / 2 - 0.002], [0.004, mh, -mw / 2 - 0.002, 0], [0.004, mh, mw / 2 + 0.002, 0]]) add(g, new THREE.BoxGeometry(fw, fh, 0.006), M.blackPl, mx + fx, 0.02 + fy, 0.009).castShadow = false;
       labLabel(g, M, mx, 0.02 - mh / 2 - 0.011, 0.0062);
@@ -325,28 +405,49 @@ function labPanel(g, M, w, h, kind, leds) {
 export function cable(parent, M, a, b, sag = 0.15, mat = null, r = 0.005) {
   const mid = a.clone().add(b).multiplyScalar(0.5); mid.y -= sag;
   const curve = new THREE.CatmullRomCurve3([a, a.clone().lerp(mid, 0.5).setY((a.y + mid.y) / 2 - sag * 0.2), mid, b.clone().lerp(mid, 0.5).setY((b.y + mid.y) / 2 - sag * 0.2), b]);
-  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, r, 6, false), mat || M.cable); m.castShadow = true; m.receiveShadow = true; m.userData.prop = true;
-  parent.add(m); return m;
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, r, 7, false), mat || M.cable); m.castShadow = true; m.receiveShadow = true; m.userData.prop = true;
+  parent.add(m);
+  if (M.lab) for (const t of [0, 1]) {   // r4：两端插头筒（沿曲线切线），线不再凭空扎进面板
+    const p = curve.getPoint(t), tg = curve.getTangent(t);
+    const plug = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.5, r * 1.9, r * 7, 10), mat || M.cable);
+    plug.position.copy(p).addScaledVector(tg, (t ? -1 : 1) * r * 2.5);
+    plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tg);
+    plug.castShadow = true; plug.userData.prop = true; parent.add(plug);
+  }
+  return m;
 }
 
 // 控制台桌面上的杂物
 export function deskClutter(parent, M, x, y, z) {
   const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
-  // 终端键盘
-  const kb = add(g, rb(0.46, 0.035, 0.18, 0.008), M.beige, -0.2, 0.018, 0.05, 0.08);
-  for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) add(g, rb(0.026, 0.012, 0.026, 0.003), r === 3 && i > 3 && i < 9 ? M.beigeDark : M.beigeDark, -0.2 - 0.19 + i * 0.031, 0.04 + r * 0.0025, 0.05 + 0.055 - r * 0.033, 0.08).castShadow = false;
-  // 拨号电话（机身 + 听筒 + 拨号盘）
-  add(g, rb(0.18, 0.08, 0.22, 0.03), M.phone, 0.35, 0.04, 0.0);
-  add(g, cyl(0.045, 0.008, 20), M.blackPl, 0.35, 0.084, 0.04).rotation.x = -0.25;
-  const hs = add(g, rb(0.21, 0.04, 0.05, 0.018), M.phone, 0.35, 0.1, -0.06);
-  cable(g, M, new THREE.Vector3(0.28, 0.08, -0.06), new THREE.Vector3(0.24, 0.02, 0.06), 0.05, M.phone, 0.003);
-  // 马克杯、烟灰缸 + 烟头、一沓记录纸、圆珠笔
+  // 终端键盘（r4：键帽两色——功能行深灰、字母区米色、空格深色；键帽加高）
+  add(g, rb(0.46, 0.035, 0.18, 0.008), M.beigeDark, -0.2, 0.018, 0.05, 0.08);
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) {
+    if (r === 3 && i > 3 && i < 9) continue;   // 空格键单独一条
+    const km = M.lab ? (r === 0 || i === 0 || i === 12 ? M.keyDark : M.keyLight) : M.beigeDark;
+    add(g, rb(0.027, 0.016, 0.027, 0.004), km, -0.2 - 0.19 + i * 0.031, 0.042 + r * 0.0025, 0.05 + 0.055 - r * 0.033, 0.08).castShadow = false;
+  }
+  add(g, rb(0.15, 0.014, 0.027, 0.004), M.lab ? M.keyDark : M.beigeDark, -0.2 - 0.19 + 6 * 0.031, 0.0495, 0.05 + 0.055 - 3 * 0.033, 0.08).castShadow = false;
+  // 拨号电话（r4：黑电木 + 指孔拨号盘贴图 + 听筒耳/话筒杯 + 叉簧）
+  add(g, rb(0.18, 0.075, 0.22, 0.03), M.phone, 0.35, 0.038, 0.0);
+  add(g, rb(0.15, 0.05, 0.1, 0.02), M.phone, 0.35, 0.085, -0.045, -0.35);   // 斜面座
+  const dial = add(g, cyl(0.052, 0.008, 24), M.dial || M.blackPl, 0.35, 0.088, 0.045); dial.rotation.x = -0.42;
+  for (const sx of [-1, 1]) add(g, rb(0.016, 0.03, 0.03, 0.005), M.phone, 0.35 + sx * 0.055, 0.105, -0.06);   // 叉簧柱
+  add(g, rb(0.21, 0.032, 0.045, 0.014), M.phone, 0.35, 0.125, -0.06);
+  for (const sx of [-1, 1]) add(g, new THREE.CylinderGeometry(0.032, 0.026, 0.035, 14), M.phone, 0.35 + sx * 0.088, 0.112, -0.06);   // 耳/话筒杯
+  cable(g, M, new THREE.Vector3(0.27, 0.1, -0.06), new THREE.Vector3(0.24, 0.02, 0.06), 0.05, M.phone, 0.003);
+  // 马克杯（r4：白条纹带 + 咖啡面高光）、烟灰缸 + 烟头（一点余烬）、记录纸（横线手写面）、铅笔
   const mug = add(g, new THREE.CylinderGeometry(0.04, 0.036, 0.095, 18, 1, true), M.mug, 0.62, 0.048, 0.05); mug.material = M.mug;
-  add(g, new THREE.CircleGeometry(0.036, 18), M.tape, 0.62, 0.085, 0.05, -Math.PI / 2);
+  add(g, new THREE.CylinderGeometry(0.0405, 0.0395, 0.018, 18, 1, true), M.paper, 0.62, 0.068, 0.05).castShadow = false;
+  add(g, new THREE.CircleGeometry(0.036, 18), new THREE.MeshStandardMaterial({ color: 0x2a1608, roughness: 0.08 }), 0.62, 0.085, 0.05, -Math.PI / 2);
   add(g, new THREE.TorusGeometry(0.025, 0.007, 8, 14, Math.PI), M.mug, 0.665, 0.05, 0.05, 0, 0, -Math.PI / 2);
-  add(g, new THREE.CylinderGeometry(0.06, 0.05, 0.025, 16), new THREE.MeshStandardMaterial({ color: 0x3b4a44, roughness: 0.15, metalness: 0.1 }), 0.1, 0.012, -0.12);
-  for (let i = 0; i < 3; i++) add(g, cyl(0.0035, 0.03, 6), M.paper, 0.1 + Math.cos(i * 2) * 0.03, 0.028, -0.12 + Math.sin(i * 2) * 0.03, 0, i, Math.PI / 2 - 0.3);
+  add(g, new THREE.CylinderGeometry(0.062, 0.05, 0.028, 16), new THREE.MeshStandardMaterial({ color: 0x46584e, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.85 }), 0.1, 0.014, -0.12);
+  add(g, cyl(0.045, 0.006, 16), M.blackPl, 0.1, 0.026, -0.12).castShadow = false;   // 灰面
+  for (let i = 0; i < 3; i++) add(g, cyl(0.0035, 0.03, 6), M.paper, 0.1 + Math.cos(i * 2) * 0.03, 0.03, -0.12 + Math.sin(i * 2) * 0.03, 0, i, Math.PI / 2 - 0.3);
+  add(g, new THREE.SphereGeometry(0.0028, 8, 6), M.ledR, 0.128, 0.034, -0.105).castShadow = false;   // 余烬
   for (let i = 0; i < 6; i++) add(g, new THREE.BoxGeometry(0.21, 0.002, 0.28), M.paper, -0.65 + (rnd() - 0.5) * 0.02, 0.001 + i * 0.0021, 0.0 + (rnd() - 0.5) * 0.02, 0, (rnd() - 0.5) * 0.12, 0).castShadow = false;
+  if (M.notePaper) add(g, new THREE.PlaneGeometry(0.2, 0.265), M.notePaper, -0.65, 0.0135, 0.0, -Math.PI / 2, 0, 0.06).castShadow = false;
+  add(g, cyl(0.0035, 0.15, 6), M.pencil || M.blackPl, -0.58, 0.016, 0.05, 0, 0.6, Math.PI / 2);
   add(g, cyl(0.004, 0.14, 6), M.blackPl, -0.6, 0.016, 0.02, 0, 0.6, Math.PI / 2);
   return g;
 }

@@ -896,6 +896,8 @@ export function createPrologue(api) {
         }
         if (!hit) break; d *= 0.82;
       }
+      // 二轮审计：围栏缺口处无碰撞盒，钻网后相机穿到围栏北侧隔着网片看人（slope 改后图）——围栏平面 z=30 两侧钳制
+      if (!inn && Math.abs(vz) > 0.3 && (pv.z - 30) * vz > 0) d = Math.min(d, Math.max(0.45, (Math.abs(pv.z - 30) - 0.35) / Math.abs(vz)));
       ply.camCur = ply.camCur == null ? d : (d < ply.camCur ? d : ply.camCur + (d - ply.camCur) * Math.min(1, dt * 3));
       // 室外：树干、树冠、货板、垃圾箱这些不是碰撞盒的东西也会挡镜头 —— 隔帧从肩膀往镜头打一条射线，挡住就把镜头拉到挡的东西前面
       if (!inn) {
@@ -940,7 +942,7 @@ export function createPrologue(api) {
   const L = S.lights;
   const outdoorFix = [
     ...S.poles.map(p => ({ pos: p.pos, color: p.color, power: 1, outdoor: true, dist: 26, I: 10, glow: 2.2, spot: { aim: p.aim || V(p.pos.x, 0, p.pos.z - 3.5), angle: p.aim ? 0.62 : 0.8, I: p.aim ? 130 : 160 } })),   // 审计：探照灯过强把病号服打成黄塑料
-    { pos: S.shedLamp, color: 0xffd9a8, power: 1, outdoor: true, dist: 16, I: 7, glow: 1.8, spot: { aim: V(S.shedLamp.x + 0.5, S.shedLamp.y - 5, S.shedLamp.z + 1.2), angle: 1.0, I: 95 } },   // 审计：灯色去饱和
+    { pos: S.shedLamp, color: 0xffd9a8, power: 1, outdoor: true, dist: 16, I: 7, glow: 1.8, spot: { aim: V(S.shedLamp.x + 0.5, S.shedLamp.y - 5, S.shedLamp.z + 1.2), angle: 1.0, I: 65 } },   // 二轮：坡道灯过强
     ...S.wallPacks.map(w => ({ pos: w.pos, color: w.color, power: 1, outdoor: true, dist: 18, I: 6, glow: 1.7, spot: { aim: V(w.pos.x, 0, w.pos.z + 3.4), angle: 1.05, I: 34 } })),
   ];
   // 月光的方向：比天上的月亮更偏西、更高 —— 侧逆光勾轮廓，又不会在镜头正前方的水洼里打出一大块高光

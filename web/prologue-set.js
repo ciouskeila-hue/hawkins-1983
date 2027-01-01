@@ -353,7 +353,7 @@ export function asphaltTexture() {
 export function fenceTexture() {
   const S = 128, c = canvas(S), g = c.getContext('2d');
   g.clearRect(0, 0, S, S);
-  g.strokeStyle = 'rgba(185,190,185,1)'; g.lineWidth = 6;   // 审计修复：3.2px 铁丝远处 mipmap 后 alpha 跌破阈值整片消失
+  g.strokeStyle = 'rgba(152,157,152,1)'; g.lineWidth = 4.2;   // 二轮：6px 太粗太金   // 审计修复：3.2px 铁丝远处 mipmap 后 alpha 跌破阈值整片消失
   for (const [a, b, d, e] of [[0, 0, S, S], [S, 0, 0, S], [-S / 2, 0, S / 2, S], [S / 2, 0, S * 1.5, S], [S / 2, 0, -S / 2, S], [S * 1.5, 0, S / 2, S]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(d, e); g.stroke(); }
   const t = tex(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -749,7 +749,7 @@ export function buildPrologueSet(renderer, onProgress) {
   M.wall = new THREE.MeshStandardMaterial({ map: wt.map, normalMap: wt.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.74 });   // 蛋壳光乳胶漆；审计：法线加强，砖缝有凹凸
   M.wainscot = new THREE.MeshStandardMaterial({ map: wainscotTexture(true), roughness: 0.42 });   // 审计：接一点灯盘高光，不再死绿平面
   ft.map.repeat.set(1 / 2.4, 1 / 2.4); ft.roughnessMap.repeat.copy(ft.map.repeat);
-  M.floor = new THREE.MeshStandardMaterial({ map: ft.map, roughnessMap: ft.roughnessMap, roughness: 1, metalness: 0, envMapIntensity: 1.0 });   // 审计：1.5 斜看过曝成白瓷砖
+  M.floor = new THREE.MeshStandardMaterial({ map: ft.map, roughnessMap: ft.roughnessMap, color: 0xb4b8b0, roughness: 1, metalness: 0, envMapIntensity: 0.85 });   // 二轮：烘焙亮度高，材质色再压一档   // 审计：1.5 斜看过曝成白瓷砖
   const ceil = ceilingTexture(); ceil.repeat.set(1 / 2.4, 1 / 2.4);   // 一张图 4×4 块板
   M.ceiling = new THREE.MeshStandardMaterial({ map: ceil, roughness: 0.95 });
   const tubeTex = trofferLensTexture();
@@ -1298,20 +1298,20 @@ export function buildPrologueSet(renderer, onProgress) {
   // ---- 西南围栏：z = 30，x ∈ [-12, 48]，3 m 高，顶上三道刺铁丝；松掉的网片在 x ∈ [17.2, 18.8]
   const FENCE_Z = 30, GAP = [17.2, 18.8];
   const fTex = fenceTexture(); fTex.repeat.set(1, 1);
-  const fenceMat = new THREE.MeshStandardMaterial({ map: fTex, alphaTest: 0.3, transparent: false, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.2, color: 0xc4c9c2 });   // 审计修复：alphaTest 0.5+金属0.7 远处整片消失
+  const fenceMat = new THREE.MeshStandardMaterial({ map: fTex, alphaTest: 0.3, transparent: false, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.2, color: 0xa8ada6 });   // 审计修复：alphaTest 0.5+金属0.7 远处整片消失
   const fenceSeg = (x0, x1) => {
     const g = new THREE.PlaneGeometry(x1 - x0, 3, 1, 1);
-    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 0.12, uv.getY(i) * 3 / 0.12);
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 0.09, uv.getY(i) * 3 / 0.09)   // 二轮：菱格加密变小;
     const m = new THREE.Mesh(g, fenceMat); m.position.set((x0 + x1) / 2, 1.5, FENCE_Z); m.castShadow = true; m.userData.noCam = true; scene.add(m);   // 网片不挡镜头
     S.solids.push([x0, FENCE_Z - 0.06, x1, FENCE_Z + 0.06]);
   };
   fenceSeg(-12, GAP[0]); fenceSeg(GAP[1], 48);
   // 网片上半截（固定）
-  const gapTopG = new THREE.PlaneGeometry(GAP[1] - GAP[0], 1.75); const gtu = gapTopG.attributes.uv; for (let i = 0; i < gtu.count; i++) gtu.setXY(i, gtu.getX(i) * 1.6 / 0.12, gtu.getY(i) * 1.75 / 0.12);
+  const gapTopG = new THREE.PlaneGeometry(GAP[1] - GAP[0], 1.75); const gtu = gapTopG.attributes.uv; for (let i = 0; i < gtu.count; i++) gtu.setXY(i, gtu.getX(i) * 1.6 / 0.09, gtu.getY(i) * 1.75 / 0.09);
   const gapTop = new THREE.Mesh(gapTopG, fenceMat); gapTop.position.set((GAP[0] + GAP[1]) / 2, 3 - 0.875, FENCE_Z); gapTop.userData.noCam = true; scene.add(gapTop);
   // 脱开的下半截网片：铰在 y = 1.25 那条横杆上，能向外（+z）翻起
   const flapPivot = new THREE.Group(); flapPivot.position.set((GAP[0] + GAP[1]) / 2, 1.25, FENCE_Z); scene.add(flapPivot);
-  const flapG = new THREE.PlaneGeometry(GAP[1] - GAP[0], 1.25); const flu = flapG.attributes.uv; for (let i = 0; i < flu.count; i++) flu.setXY(i, flu.getX(i) * 1.6 / 0.12, flu.getY(i) * 1.25 / 0.12);
+  const flapG = new THREE.PlaneGeometry(GAP[1] - GAP[0], 1.25); const flu = flapG.attributes.uv; for (let i = 0; i < flu.count; i++) flu.setXY(i, flu.getX(i) * 1.6 / 0.09, flu.getY(i) * 1.25 / 0.09);
   const flap = new THREE.Mesh(flapG, fenceMat); flap.position.y = -0.625; flap.castShadow = true; flap.userData.noCam = true; flapPivot.add(flap);
   const flapBar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, GAP[1] - GAP[0], 6), M.steel); flapBar.rotation.z = Math.PI / 2; flapBar.position.y = -1.22; flapPivot.add(flapBar);
   const flapSolid = [GAP[0], FENCE_Z - 0.06, GAP[1], FENCE_Z + 0.06];

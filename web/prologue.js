@@ -1054,8 +1054,16 @@ export function createPrologue(api) {
         ply.camCur = null;
         return;
       }
-      const want = inn ? 1.78 : 2.9;   // 二轮：室内拉近，前景墙面占比先降一档
-      ply.camDist += (want - ply.camDist) * Math.min(1, dt * 2);
+      // 布柜凹位机位（00D-linen 回归根因）：出生点 (9.2,2.25) 本就在 inAlcove 盒内，修丑轮分支有生效；
+      //   真正塌的是杆采样 —— 二轮 camDist 2.0→1.78 后，朝南看进凹位时 f=0.25 采样点正好落进西墙外扩 0.2 m 的盒
+      //   （旧距离下该点 x=8.903 擦边过、新距离 x=8.897 命中），d 连乘 0.82 砸到 ~0.11，tight=1 抬高俯拍只剩头顶+布草。
+      //   修法：凹位及柜口前一条（扩大盒含出生点/货架前/柜口）内整套回到二轮前行为 —— 右肩 0.36 收缩、无横向采样、
+      //   camDist 2.0、杆采样外扩收窄到 0.05（窄槽里 0.2 外扩等于把槽口封死）、tight/camLift 禁用（见下）。
+      //   只在人在凹位内或朝南看进凹位时启用：在柜口朝东对布车（fzF≤0 且不在凹位内）仍走二轮新逻辑，00D-cart 墙柱改善不回退；
+      //   朝外探头 peek 在上面已 return，不受影响。inAlcove() 本体不动（判定/隐蔽仍用原盒）。
+      const alcoveCam = inside(p.x, p.z, [8.35, 1.65, 10.05, 2.95]) && (inAlcove() || fzF > 0.1);
+      const want = alcoveCam ? 2.0 : inn ? 1.78 : 2.9;   // 二轮：室内拉近，前景墙面占比先降一档；凹位内回旧距离 2.0
+      ply.camDist += (want - ply.camDist) * Math.min(1, dt * (alcoveCam ? 8 : 2));   // 凹位内快收：低帧率下别让 camDist/camCur 停在塌陷值
       const H = eleven.headH * 0.93;
       const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
       const blockers = S.solids.concat(dynSolids()).filter(s => !(s === S.flapSolid && W.flapLatched));   // 审计修复：钻网后相机仍被网片钳住、埋进树坡
@@ -1064,7 +1072,7 @@ export function createPrologue(api) {
       // 二轮（00D 墙柱占右三分之一）：原来只查镜头杆本身，杆子没碰墙、墙角却贴在镜头右脸边糊半屏。
       // 肩位改成候选横移：从右肩 0.36 一路试到左肩 -0.36，选第一个「支点不在墙里、且镜头末端左右 0.55 m 内没有墙」的；
       // 墙在右边就把整机往左挪，人物随之回到画面中部。横移平滑过渡，支点被墙吃掉时立刻收。
-      const alcove = inAlcove();   // 修丑轮（00D-linen 回归）：布柜凹位是窄槽，候选横移会把机位挪到左肩、人挤右下；凹位内回到二轮前右肩收缩
+      const alcove = alcoveCam;   // 修丑轮+本轮：布柜凹位是窄槽，候选横移会把机位挪到左肩、人挤右下；凹位及柜口前回到二轮前右肩收缩（判定盒见上 alcoveCam）
       let sideWant = 0;
       if (alcove) {
         sideWant = 0.36;
@@ -1077,19 +1085,20 @@ export function createPrologue(api) {
         if (inBlock(ex + rx * 0.55, ez + rz * 0.55, 0.05) || inBlock(ex - rx * 0.55, ez - rz * 0.55, 0.05)) continue;
         sideWant = cand; break;
       }
-      if (ply.sideCur == null) ply.sideCur = sideWant;
+      if (ply.sideCur == null || alcove) ply.sideCur = sideWant;   // 凹位内支点直接落位：平滑爬行期间支点留在墙里会把杆采样连带砸塌
       ply.sideCur += (sideWant - ply.sideCur) * Math.min(1, dt * 5);
       if (inBlock(p.x + rx * ply.sideCur, p.z + rz * ply.sideCur, 0.1)) ply.sideCur = sideWant;
       const side = ply.sideCur;
       const pv = _b.set(p.x + rx * side, p.y + H, p.z + rz * side);
       let d = ply.camCur == null ? ply.camDist : ply.camDist;
+      const rodM = alcove ? 0.05 : 0.2;   // 凹位内杆采样外扩收窄：槽宽只有 1.2 m，0.2 外扩把西墙/货架盒撑到支点脚下，采样必命中、d 必塌（根因见上）
       for (let k = 0; k < 14; k++) {
         // 沿着镜头杆子采样几个点（不只是末端）：门页、货板这些薄东西也挡得住；
         // 二轮：近镜头端再加左右 ±0.3 m 横向采样 —— 墙角贴在镜头脸边也算挡，拉近+抬高（camLift）把墙柱推出画面
         let hit = false;
         for (const f of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
           const x = pv.x - vx * d * f, z = pv.z - vz * d * f;
-          for (const s of blockers) if (x > s[0] - 0.2 && x < s[2] + 0.2 && z > s[1] - 0.2 && z < s[3] + 0.2) { hit = true; break; }
+          for (const s of blockers) if (x > s[0] - rodM && x < s[2] + rodM && z > s[1] - rodM && z < s[3] + rodM) { hit = true; break; }
           // 修丑轮：横向采样只在单边贴墙（墙柱）时拉近；两边都贴墙是窄槽（布柜凹位），拉近逃不掉、只会把 d 连乘 0.82 砸到近零再触发抬高俯拍 —— 窄槽里杆子本身没碰墙就够了
           if (!hit && f >= 0.7 && !alcove) {
             let latR = false, latL = false;
@@ -1107,7 +1116,8 @@ export function createPrologue(api) {
       }
       // 二轮审计：围栏缺口处无碰撞盒，钻网后相机穿到围栏北侧隔着网片看人（slope 改后图）——围栏平面 z=30 两侧钳制
       if (!inn && Math.abs(vz) > 0.3 && (pv.z - 30) * vz > 0) d = Math.min(d, Math.max(0.45, (Math.abs(pv.z - 30) - 0.35) / Math.abs(vz)));
-      ply.camCur = ply.camCur == null ? d : (d < ply.camCur ? d : ply.camCur + (d - ply.camCur) * Math.min(1, dt * 3));
+      // 凹位内 camCur 快恢复（dt*12）：之前塌到近零的值在低帧率下按 dt*3 要爬很多帧，期间 tight 一直俯拍；收缩仍即时，不穿墙
+      ply.camCur = ply.camCur == null ? d : (d < ply.camCur ? d : ply.camCur + (d - ply.camCur) * Math.min(1, dt * (alcove ? 12 : 3)));
       // 室外：树干、树冠、货板、垃圾箱这些不是碰撞盒的东西也会挡镜头 —— 隔帧从肩膀往镜头打一条射线，挡住就把镜头拉到挡的东西前面
       if (!inn) {
         ply.rayK = (ply.rayK || 0) + 1;
@@ -1122,9 +1132,11 @@ export function createPrologue(api) {
       // 录制修复：身后被墙 / 叶丛逼近（camCur 远小于想要的 camDist）时往上抬、往下俯，对准人和她前方一点：
       //   走廊里不再贴墙正对一整屏墙（f16），室外不再埋在叶子里（f33）；距离够时 camLift = 0，画面和原来一样。凹位 peek 走上面单独的分支，不受影响
       //   brief3：camCur < 0.8（凹位里侧身 / 背贴墙）时 tight → 1：再抬 ≤ 0.35 m、换广角（30→18 mm）、俯看点拉到她脚前 0.5 m，保证头肩 + 前方地面入画；camCur ≥ 0.8 时 tight = 0，和上一版一致
-      const camShort = Math.max(0, ply.camDist - ply.camCur), tight = clamp((0.8 - ply.camCur) / 0.6, 0, 1);
+      // 凹位内 tight/camLift 全禁用：窄槽里 camCur 偶尔被货架逼近时也保持平视（旧机位），不再抬到货架上方俯拍头顶+布草；
+      //   朝外看布车走 peek、柜口朝东走二轮逻辑，都不经过这里的禁用。fov 下面的 tight 同步归零，回旧 30 mm（见 fov 行）
+      const camShort = Math.max(0, ply.camDist - ply.camCur), tight = alcove ? 0 : clamp((0.8 - ply.camCur) / 0.6, 0, 1);
       // 修丑轮：室内抬高封顶 0.5 m（原最高 0.7+0.35=1.05，窄空间里直接抬到天花板俯拍）；室外叶丛里仍可抬满
-      const camLift = inn ? Math.min(0.5, Math.min(0.7, camShort * 0.4) + tight * 0.35) : Math.min(0.7, camShort * 0.4) + tight * 0.35;
+      const camLift = alcove ? 0 : inn ? Math.min(0.5, Math.min(0.7, camShort * 0.4) + tight * 0.35) : Math.min(0.7, camShort * 0.4) + tight * 0.35;
       let cy = pv.y - vy * ply.camCur + camLift;
       if (inn) cy = Math.min(cy, 2.78);
       cy = Math.max(cy, groundY(pv.x - vx * ply.camCur, pv.z - vz * ply.camCur) + 0.25);
@@ -1138,7 +1150,7 @@ export function createPrologue(api) {
         _q.setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position, _c, THREE.Object3D.DEFAULT_UP));
         camera.quaternion.slerp(_q, kq);
       }
-      camera.fov += (fovOf(lerp(inn ? 35 : 32, inn ? 20 : 20, tight)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();   // 二轮：室内 30→35mm，墙面进画先少一截
+      camera.fov += (fovOf(lerp(alcove ? 30 : inn ? 35 : 32, inn ? 20 : 20, tight)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();   // 二轮：室内 30→35mm，墙面进画先少一截；凹位内回旧 30mm 平视构图
       post.uniforms.uAperture.value += (0.06 - post.uniforms.uAperture.value) * Math.min(1, dt * 3);
       post.uniforms.uFocus.value = ply.camCur + 0.3;
     }

@@ -80,7 +80,7 @@ export function labifyProps(M) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     M.panel.map = t; M.panel.needsUpdate = true; }
   // 指示灯：每种颜色三档亮度（0.42 / 0.30 / 0.20，原来统一 0.5）+ 熄灭的灯
-  M.ledVar = [0xff3020, 0x40ff70, 0xffb030].map(hx => [0.42, 0.3, 0.2].map(k => { const m = new THREE.MeshBasicMaterial({ color: hx }); m.color.multiplyScalar(k); return m; }));
+  M.ledVar = [0xff3020, 0x40ff70, 0xffb030].map(hx => [0.6, 0.42, 0.26].map(k => { const m = new THREE.MeshBasicMaterial({ color: hx }); m.color.multiplyScalar(k); return m; }));
   M.ledOff = new THREE.MeshStandardMaterial({ color: 0x2a1d16, roughness: 0.3 });
   // 丝印标签图集：4 列 × 8 行，米白字、透明底
   { const [c, g] = cvs(512, 128); g.clearRect(0, 0, 512, 128); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 12px "DIN Condensed", "Arial Narrow", Arial, sans-serif';

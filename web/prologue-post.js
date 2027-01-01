@@ -109,10 +109,10 @@ export function createPost(renderer) {
         col = mix(col, col * vec3(1.35, 0.55, 0.5) + vec3(0.12, 0., 0.), uRed * (0.35 + 0.65 * smoothstep(0.05, 0.35, r2)));
         // 念力（GTA 5 式技能滤镜）：去掉大半饱和度、整体偏绿、对比拉高，边缘一圈更绿更暗
         float lt = dot(col, vec3(0.299, 0.587, 0.114));
-        vec3 tkc = vec3(lt) * vec3(0.78, 1.12, 0.84) + vec3(0.0, 0.025, 0.01);
+        vec3 tkc = vec3(lt) * vec3(0.88, 1.05, 0.92) + vec3(0.0, 0.012, 0.005);   // 审计修复：原三重叠加整屏夜视绿（G/R 1.35-1.51），降到只留技能感
         tkc = mix(tkc, tkc * tkc * (3. - 2. * tkc), 0.35);
-        col = mix(col, tkc, uTK * 0.8);
-        col = mix(col, col * vec3(0.55, 0.95, 0.6), uTK * smoothstep(0.12, 0.55, r2) * 0.6);
+        col = mix(col, tkc, uTK * 0.45);
+        col = mix(col, col * vec3(0.75, 0.98, 0.8), uTK * smoothstep(0.12, 0.55, r2) * 0.3);
         // 任务失败：褪成灰、压暗
         col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))) * 0.8, uFail);
         // 暗角 + 颗粒 + 扫描线

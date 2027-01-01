@@ -29,7 +29,7 @@ const RT_GAIN = 1, LENS_GAIN = 0.34, HEMI_IN = 0.35;          // 实时灯（只
 const ENV_IN = 0.14, ENV_OUT = 0.006;                      // 反射环境（RoomEnvironment）强度：室内 / 夜间室外
 const EXPO_OUT = 2.2;                                      // 夜间室外的曝光补偿
 // 室外夜景：天光 / 月光 / 雾 / 曝光 / 机位补光（P.OUT 可在调试时改）
-const OUT = { hemi: 0.07, moon: 0.45, fog: 0.022, expo: 2.05, fill: 0.12 };
+const OUT = { hemi: 0.11, moon: 0.65, fog: 0.022, expo: 2.05, fill: 0.2 };   // 审计：冷填充近乎零导致病号服黄塑料、树成黑剪影
 
 const DEG = Math.PI / 180;
 const fovOf = mm => 2 * Math.atan(12 / mm) / DEG;       // 全画幅等效焦距 → 垂直视角
@@ -44,7 +44,7 @@ body.prologue #hud,body.prologue #minimap,body.prologue #log,body.prologue #ques
 #pro{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:var(--pro-font);font-variant-numeric:tabular-nums;color:var(--pro-ink)}
 #pro .lb{position:absolute;left:0;right:0;height:0;background:#000;transition:height .7s ease}
 #pro .lb.t{top:0}#pro .lb.b{bottom:0}#pro.cine .lb{height:10.5vh}
-#pro .cap{position:absolute;left:4vw;top:13vh;font:500 15px/1.6 var(--pro-font);letter-spacing:3px;color:#d7dccf;text-shadow:var(--pro-shadow);opacity:0;transition:opacity .8s}
+#pro .cap{position:absolute;z-index:2;left:4vw;top:13vh;font:500 15px/1.6 var(--pro-font);letter-spacing:3px;color:#d7dccf;text-shadow:var(--pro-shadow);opacity:0;transition:opacity .8s}
 #pro .sub{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);max-width:62vw;text-align:center;font:500 var(--pro-sub)/1.5 var(--pro-font);letter-spacing:.02em;color:#ecebe4;text-shadow:var(--pro-shadow-crisp);opacity:0;transition:opacity .25s;-webkit-font-smoothing:antialiased}
 #pro .sub b{font-weight:600;margin-right:.6em;color:var(--pro-dim);letter-spacing:var(--pro-track)}
 #pro .obj{position:absolute;right:3.5vw;top:4vh;max-width:30vw;text-align:right;font:500 14px/1.6 var(--pro-font);color:#cfd6d0;text-shadow:var(--pro-shadow);opacity:0;transition:opacity .5s}
@@ -60,7 +60,7 @@ body.prologue #hud,body.prologue #minimap,body.prologue #log,body.prologue #ques
 #pro .toast{position:absolute;left:4vw;bottom:7vh;font:600 var(--pro-small)/1.4 var(--pro-font);letter-spacing:.28em;color:var(--pro-ink);text-shadow:var(--pro-shadow-crisp);padding:0;opacity:0;transform:translateX(-8px);transition:opacity .6s,transform .6s}
 #pro .toast::before{content:"";display:inline-block;width:20px;height:1px;margin:0 12px 0 0;vertical-align:middle;background:var(--pro-accent);opacity:.75}
 #pro .toast.on{opacity:1;transform:none}
-#pro .fade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .6s}
+#pro .fade{position:absolute;z-index:1;inset:0;background:#000;opacity:0;transition:opacity .6s}
 #pro .title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity 1.4s;background:#000}
 #pro .title .t1{font:900 120px/1 var(--pro-font);letter-spacing:.35em;margin-left:.35em;color:transparent;-webkit-text-stroke:2px #e8291c;
   text-shadow:0 0 12px rgba(232,41,28,.6),0 0 36px rgba(232,41,28,.3),0 0 80px rgba(232,41,28,.14)}
@@ -264,7 +264,7 @@ export function createPrologue(api) {
     const roots = new Set(cast.map(c => c.root));
     const bb = new THREE.Box3(), sz = new THREE.Vector3();
     scene.traverse(o => {
-      if (!o.isMesh || o.isSkinnedMesh) return;
+      if (!o.isMesh || o.isSkinnedMesh || o.userData.noCam) return;   // 审计修复：围栏网片不挡镜头（prologue-set.js noCam 标记）
       for (let p = o; p; p = p.parent) if (roots.has(p)) return;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!m || (m.depthWrite === false && !(m.alphaTest > 0)) || (m.transparent && !(m.alphaTest > 0))) return;   // 录制修复：alphaTest 的树叶即使关了 depthWrite 也算挡镜头
@@ -385,7 +385,7 @@ export function createPrologue(api) {
   }
 
   // 十一的道具：左手腕的白纸腕带「011」、拖鞋、（透支后）鼻血
-  const bandTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#f2f0e8'; g.fillRect(0, 0, 256, 32); g.fillStyle = '#222'; g.font = 'bold 20px "Courier New",monospace'; for (let i = 0; i < 3; i++) g.fillText('011', 14 + i * 86, 23); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const bandTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#f2f0e8'; g.fillRect(0, 0, 256, 32); g.fillStyle = '#b03a30'; g.fillRect(0, 0, 256, 4); g.fillStyle = '#2a4a7a'; g.fillRect(0, 28, 256, 4); g.fillStyle = '#222'; g.font = 'bold 20px "Courier New",monospace'; for (let i = 0; i < 3; i++) { g.fillText('011', 10 + i * 86, 22); g.font = '7px monospace'; g.fillText('HAWKINS LAB 11/07/83', 44 + i * 86, 13); for (let b = 0; b < 9; b++) g.fillRect(45 + i * 86 + b * 3, 16, b % 3 ? 1 : 2, 7); g.font = 'bold 20px "Courier New",monospace'; } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   function attachTo(bone, mesh, worldPos, worldQuat) {
     bone.updateMatrixWorld(true);
     const inv = bone.matrixWorld.clone().invert();
@@ -525,8 +525,8 @@ export function createPrologue(api) {
     const tex = new THREE.CanvasTexture(cv);
     const mat = o => new THREE.MeshBasicMaterial(Object.assign({ color: 0xffd23c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide }, o));
     const grp = new THREE.Group(); grp.visible = false;
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1, 24, 1, true), mat({ alphaMap: tex, opacity: 0.55 }));
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.47, 40), mat({ opacity: 0.9 }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1, 24, 1, true), mat({ alphaMap: tex, opacity: 0.55, side: THREE.FrontSide }));   // 审计：原 0.32 半径+双面叠加=实心黄柱
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.47, 40), mat({ opacity: 0.45 }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
     grp.add(beam, ring);
     grp.traverse(m => { m.raycast = () => {}; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 10; });
@@ -553,15 +553,15 @@ export function createPrologue(api) {
     let d = 0;
     if (show) {
       if (typeof WP.at === 'function') WP.at(_wpW); else _wpW.set(WP.at[0], 0, WP.at[1]);
-      const gy = groundY(_wpW.x, _wpW.z), h = indoor ? 2.4 : 6;
+      const gy = groundY(_wpW.x, _wpW.z), h = indoor ? 2.4 : 3.5;
       d = Math.hypot(_wpW.x - p.x, _wpW.z - p.z);
       WP.grp.position.set(_wpW.x, gy, _wpW.z);
       WP.beam.scale.y = h; WP.beam.position.y = h / 2;
       // 镜头离光柱越近越透明（镜头贴着光柱时不再糊满半个屏幕）；人走到目标上也变淡
       const dc = Math.hypot(camera.position.x - _wpW.x, camera.position.z - _wpW.z);
-      const camK = THREE.MathUtils.smoothstep(dc, 1.0, 5.0);
-      WP.beam.material.opacity = (d < 1.6 ? 0.06 : (indoor ? 0.2 : 0.32)) * camK;
-      WP.ring.material.opacity = 0.9 * Math.max(0.25, camK);
+      const camK = THREE.MathUtils.smoothstep(dc, 2.5, 8.0);
+      WP.beam.material.opacity = (d < 3 ? 0.05 : (indoor ? 0.14 : 0.13)) * camK;
+      WP.ring.material.opacity = 0.45 * Math.max(0.25, camK);
       const k = 1 + Math.sin(WP.t * 3) * 0.1; WP.ring.scale.set(k, k, 1);
       // 屏幕方位标：在屏幕内就标在目标上；在屏幕外 / 身后就贴边并用箭头指方向
       _wpS.set(_wpW.x, gy + Math.min(h, 1.5), _wpW.z).project(camera);
@@ -847,7 +847,7 @@ export function createPrologue(api) {
       state.pitch = clamp(state.pitch, -0.55, 0.2);
       const h = eleven.head(_a);
       const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw), fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
-      camera.position.set(h.x + rx * 0.26 - fx * 0.42, h.y + 0.06, h.z + rz * 0.26 - fz * 0.42);
+      camera.position.set(h.x + rx * 0.32 - fx * 0.42, h.y + 0.12, h.z + rz * 0.32 - fz * 0.42);   // 审计：头占左三分之一、桌面前景过大
       camera.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
       camera.fov += (fovOf(40) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
       post.uniforms.uAperture.value = 0.25; post.uniforms.uFocus.value = 1.0;
@@ -876,7 +876,7 @@ export function createPrologue(api) {
       ply.camDist += (want - ply.camDist) * Math.min(1, dt * 2);
       const H = eleven.headH * 0.93;
       const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
-      const blockers = S.solids.concat(dynSolids());
+      const blockers = S.solids.concat(dynSolids()).filter(s => !(s === S.flapSolid && W.flapLatched));   // 审计修复：钻网后相机仍被网片钳住、埋进树坡
       const inBlock = (x, z, m) => { for (const s of blockers) if (x > s[0] - m && x < s[2] + m && z > s[1] - m && z < s[3] + m) return true; return false; };
       // 过肩支点本身也不能在墙里（贴着墙站时右肩外侧 0.36 m 可能已经是墙了）：往头那边收
       let side = 0.36;
@@ -888,9 +888,9 @@ export function createPrologue(api) {
       for (let k = 0; k < 14; k++) {
         // 沿着镜头杆子采样几个点（不只是末端）：门页、货板这些薄东西也挡得住
         let hit = false;
-        for (const f of [1, 0.66, 0.33]) {
+        for (const f of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {   // 审计：三点采样漏墙角，墙柱糊半屏
           const x = pv.x - vx * d * f, z = pv.z - vz * d * f;
-          for (const s of blockers) if (x > s[0] - 0.14 && x < s[2] + 0.14 && z > s[1] - 0.14 && z < s[3] + 0.14) { hit = true; break; }
+          for (const s of blockers) if (x > s[0] - 0.2 && x < s[2] + 0.2 && z > s[1] - 0.2 && z < s[3] + 0.2) { hit = true; break; }
           if (!hit && inn !== indoor(x, z)) hit = true;              // 镜头和人必须在墙的同一边（出了维修门，镜头不能留在门里）
           if (hit) break;
         }
@@ -939,8 +939,8 @@ export function createPrologue(api) {
   // ---------------------------------------------------------------- 灯：固定 4 个点光源跟着摄像机挑最近的灯具
   const L = S.lights;
   const outdoorFix = [
-    ...S.poles.map(p => ({ pos: p.pos, color: p.color, power: 1, outdoor: true, dist: 26, I: 10, glow: 2.2, spot: { aim: p.aim || V(p.pos.x, 0, p.pos.z - 3.5), angle: p.aim ? 0.62 : 0.8, I: p.aim ? 150 : 190 } })),
-    { pos: S.shedLamp, color: 0xffc27e, power: 1, outdoor: true, dist: 16, I: 7, glow: 1.8, spot: { aim: V(S.shedLamp.x + 0.5, S.shedLamp.y - 5, S.shedLamp.z + 1.2), angle: 1.0, I: 95 } },
+    ...S.poles.map(p => ({ pos: p.pos, color: p.color, power: 1, outdoor: true, dist: 26, I: 10, glow: 2.2, spot: { aim: p.aim || V(p.pos.x, 0, p.pos.z - 3.5), angle: p.aim ? 0.62 : 0.8, I: p.aim ? 130 : 160 } })),   // 审计：探照灯过强把病号服打成黄塑料
+    { pos: S.shedLamp, color: 0xffd9a8, power: 1, outdoor: true, dist: 16, I: 7, glow: 1.8, spot: { aim: V(S.shedLamp.x + 0.5, S.shedLamp.y - 5, S.shedLamp.z + 1.2), angle: 1.0, I: 95 } },   // 审计：灯色去饱和
     ...S.wallPacks.map(w => ({ pos: w.pos, color: w.color, power: 1, outdoor: true, dist: 18, I: 6, glow: 1.7, spot: { aim: V(w.pos.x, 0, w.pos.z + 3.4), angle: 1.05, I: 34 } })),
   ];
   // 月光的方向：比天上的月亮更偏西、更高 —— 侧逆光勾轮廓，又不会在镜头正前方的水洼里打出一大块高光
@@ -1646,6 +1646,8 @@ export function createPrologue(api) {
     }
     if (nose) nose.material.opacity = TK.nose > 0 ? 0.9 : 0;
     state.pitch = -0.12;
+    // 审计修复：直达检查点不设 yaw 时面朝北、背对目标，相机落进南边暗树坡（slope 全黑）；室外段统一朝南（+z，目标方向）并清相机缓存
+    if (cp === 'outside' || cp === 'slope' || cp === 'road') { state.yaw = Math.PI; ply.camCur = null; ply.rayHit = null; }
   }
 
   function restartFrom(cp) {
@@ -1676,7 +1678,7 @@ export function createPrologue(api) {
     // lmReady 不归检查点中止机制管：等它的时候如果已经跳到别的检查点（epoch 变了），这条旧流程必须自己退出，
     // 不然开场过场会和新检查点的流程同时跑（镜头被抢走、布伦纳的台词盖在 00H 上）
     const ep0 = P.epoch;
-    fade(true, 0); await lmReady; if (P.epoch !== ep0) throw ABORT;
+    caption('载入中…'); fade(true, 0); await lmReady; if (P.epoch !== ep0) throw ABORT;   // 审计：warm 期间画布纯黑无提示，玩家以为卡死
     await Promise.race([wait(0.4), new Promise(r => setTimeout(r, 520))]); fade(false, 1800);   // 录制修复：黑场后的停顿走墙钟上限      // 光照贴图套好、着色器编完再亮起来（避免开场卡顿）
     await cine(async () => {
       caption('霍金斯实验室 · 1983 年 11 月 7 日 20:22');
@@ -1693,8 +1695,8 @@ export function createPrologue(api) {
       const wPick = wCands.find(c => !sightBlocked(c, w0, 0.06)) || wCands[0], wOff = wPick.clone().sub(w0);
       const wcam = () => wrist().add(wOff);
       P.wristShot = { useBand, wrist: w0.toArray().map(v => +v.toFixed(3)), off: wOff.toArray().map(v => +v.toFixed(2)), blockedAll: wCands.every(c => sightBlocked(c, w0, 0.06)) };   // 自检：开场腕带镜头实际用的挂点 / 机位
-      await shot({ pos: wcam, look: wrist, mm: 85, dur: 2.2, focus: 0.5, focus2: 0.5, ap: 1.6 });
-      await shot({ pos: wcam, look: wrist, look2: () => V(0.85, 1.32, -3.9), mm: 85, dur: 2.6, focus: 0.5, focus2: 4.6, ap: 1.6, ap2: 1.1 });
+      await shot({ pos: wcam, look: wrist, mm: 85, dur: 2.2, focus: 0.5, focus2: 0.5, ap: 1.15 });   // 审计：ap 1.6 糊成一片
+      await shot({ pos: wcam, look: wrist, look2: () => V(0.85, 1.32, -3.9), mm: 85, dur: 2.6, focus: 0.5, focus2: 4.6, ap: 1.15, ap2: 0.85 });
       // 镜头沿她的手抬到齐眼（右肩后）
       const tw = tween(3.2, k => { W.sliderX = lerp(0.3, -0.42, k); });
       brenner.walkTo(-1.15, 0.22, 0.8);
@@ -2157,7 +2159,6 @@ export function createPrologue(api) {
       const t = targets['npc_' + a.key];
       t.on = TK.allowed && !P.inCine && !failing && a.ok && a.vis && personVisible(a, dt);
     }
-    TK.cand = TK.allowed && !TK.holding ? tkPick() : TK.target;
     post.uniforms.uStrain.value = Math.pow(TK.strain, 1.1) * 0.9;
     // 念力绿色滤镜（GTA 5 式技能滤镜）：按住时淡入，推 / 扔出去后再亮 0.4 秒；过场里不显示
     P.tkFlash = Math.max(0, (P.tkFlash || 0) - dt);
@@ -2174,6 +2175,7 @@ export function createPrologue(api) {
     if (TK.holding && eleven.bones) for (const b of [eleven.bones.forearmL, eleven.bones.forearmR]) if (b) { const k = 0.01 + TK.strain * 0.05; b.rotateX((Math.random() - 0.5) * k); b.rotateZ((Math.random() - 0.5) * k); }
     updateWorld(dt);
     updateCamera(dt);
+    TK.cand = TK.allowed && !TK.holding ? tkPick() : TK.target;   // 审计修复：候选在相机更新后算，不再晚一帧
     updateWaypoint(dt);
     updateLights(dt);
     updateSuspicion(dt);

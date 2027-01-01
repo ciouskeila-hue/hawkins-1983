@@ -1064,8 +1064,13 @@ export function createPrologue(api) {
       // 二轮（00D 墙柱占右三分之一）：原来只查镜头杆本身，杆子没碰墙、墙角却贴在镜头右脸边糊半屏。
       // 肩位改成候选横移：从右肩 0.36 一路试到左肩 -0.36，选第一个「支点不在墙里、且镜头末端左右 0.55 m 内没有墙」的；
       // 墙在右边就把整机往左挪，人物随之回到画面中部。横移平滑过渡，支点被墙吃掉时立刻收。
+      const alcove = inAlcove();   // 修丑轮（00D-linen 回归）：布柜凹位是窄槽，候选横移会把机位挪到左肩、人挤右下；凹位内回到二轮前右肩收缩
       let sideWant = 0;
-      for (const cand of [0.36, 0.14, -0.1, -0.36]) {
+      if (alcove) {
+        sideWant = 0.36;
+        for (let k = 0; k < 4 && inBlock(p.x + rx * sideWant, p.z + rz * sideWant, 0.12); k++) sideWant *= 0.45;
+        if (inBlock(p.x + rx * sideWant, p.z + rz * sideWant, 0.12)) sideWant = 0;
+      } else for (const cand of [0.36, 0.14, -0.1, -0.36]) {
         const px = p.x + rx * cand, pz = p.z + rz * cand;
         if (inBlock(px, pz, 0.12)) continue;
         const ex = px - vx * ply.camDist, ez = pz - vz * ply.camDist;   // 镜头末端
@@ -1085,9 +1090,15 @@ export function createPrologue(api) {
         for (const f of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
           const x = pv.x - vx * d * f, z = pv.z - vz * d * f;
           for (const s of blockers) if (x > s[0] - 0.2 && x < s[2] + 0.2 && z > s[1] - 0.2 && z < s[3] + 0.2) { hit = true; break; }
-          if (!hit && f >= 0.7) for (const s of blockers) {
-            if (x + rx * 0.3 > s[0] - 0.1 && x + rx * 0.3 < s[2] + 0.1 && z + rz * 0.3 > s[1] - 0.1 && z + rz * 0.3 < s[3] + 0.1) { hit = true; break; }
-            if (x - rx * 0.3 > s[0] - 0.1 && x - rx * 0.3 < s[2] + 0.1 && z - rz * 0.3 > s[1] - 0.1 && z - rz * 0.3 < s[3] + 0.1) { hit = true; break; }
+          // 修丑轮：横向采样只在单边贴墙（墙柱）时拉近；两边都贴墙是窄槽（布柜凹位），拉近逃不掉、只会把 d 连乘 0.82 砸到近零再触发抬高俯拍 —— 窄槽里杆子本身没碰墙就够了
+          if (!hit && f >= 0.7 && !alcove) {
+            let latR = false, latL = false;
+            for (const s of blockers) {
+              if (x + rx * 0.3 > s[0] - 0.1 && x + rx * 0.3 < s[2] + 0.1 && z + rz * 0.3 > s[1] - 0.1 && z + rz * 0.3 < s[3] + 0.1) latR = true;
+              if (x - rx * 0.3 > s[0] - 0.1 && x - rx * 0.3 < s[2] + 0.1 && z - rz * 0.3 > s[1] - 0.1 && z - rz * 0.3 < s[3] + 0.1) latL = true;
+              if (latR && latL) break;
+            }
+            if (latR !== latL) hit = true;
           }
           if (!hit && inn !== indoor(x, z)) hit = true;              // 镜头和人必须在墙的同一边（出了维修门，镜头不能留在门里）
           if (hit) break;
@@ -1112,7 +1123,8 @@ export function createPrologue(api) {
       //   走廊里不再贴墙正对一整屏墙（f16），室外不再埋在叶子里（f33）；距离够时 camLift = 0，画面和原来一样。凹位 peek 走上面单独的分支，不受影响
       //   brief3：camCur < 0.8（凹位里侧身 / 背贴墙）时 tight → 1：再抬 ≤ 0.35 m、换广角（30→18 mm）、俯看点拉到她脚前 0.5 m，保证头肩 + 前方地面入画；camCur ≥ 0.8 时 tight = 0，和上一版一致
       const camShort = Math.max(0, ply.camDist - ply.camCur), tight = clamp((0.8 - ply.camCur) / 0.6, 0, 1);
-      const camLift = Math.min(0.7, camShort * 0.4) + tight * 0.35;
+      // 修丑轮：室内抬高封顶 0.5 m（原最高 0.7+0.35=1.05，窄空间里直接抬到天花板俯拍）；室外叶丛里仍可抬满
+      const camLift = inn ? Math.min(0.5, Math.min(0.7, camShort * 0.4) + tight * 0.35) : Math.min(0.7, camShort * 0.4) + tight * 0.35;
       let cy = pv.y - vy * ply.camCur + camLift;
       if (inn) cy = Math.min(cy, 2.78);
       cy = Math.max(cy, groundY(pv.x - vx * ply.camCur, pv.z - vz * ply.camCur) + 0.25);
@@ -1120,8 +1132,9 @@ export function createPrologue(api) {
       camera.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
       if (camLift > 0.05) {   // 抬起来以后朝人和前方 0.9 m 俯看（按抬高程度渐变，不跳）
         const fl = Math.hypot(vx, vz) || 1, kq = Math.min(1, (camLift - 0.05) / 0.25);
-        const fd = lerp(0.9, 0.5, tight);
-        _c.set(p.x + vx / fl * fd, lerp(pv.y - 0.35, p.y + 0.55, tight), p.z + vz / fl * fd);
+        const tightLook = inn ? tight * 0.45 : tight;   // 修丑轮：室内俯看点别拉到脚前，保持接近平视
+        const fd = lerp(0.9, 0.5, tightLook);
+        _c.set(p.x + vx / fl * fd, lerp(pv.y - 0.35, p.y + 0.55, tightLook), p.z + vz / fl * fd);
         _q.setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position, _c, THREE.Object3D.DEFAULT_UP));
         camera.quaternion.slerp(_q, kq);
       }

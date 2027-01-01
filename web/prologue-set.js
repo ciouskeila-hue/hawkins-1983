@@ -379,13 +379,13 @@ export function concreteTextures(base = [94, 97, 95]) {   // 二轮：冷灰基�
 export function groundTexture() {
   const S = 512, c = canvas(S), g = c.getContext('2d');
   g.fillStyle = '#4e4c42';   /* 二轮：湿泥底色压深，细节靠对比读出来 */ g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 14000; i++) { const k = rnd(); g.fillStyle = k < 0.5 ? `rgba(34,30,20,${0.65 * rnd()})` : k < 0.8 ? `rgba(30,52,26,${0.75 * rnd()})` : `rgba(128,120,98,${0.55 * rnd()})`;   /* 二轮：泥/草/碎石三色对比拉开（rnd 次数不变） */ g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 5); }
+  for (let i = 0; i < 14000; i++) { const k = rnd(); g.fillStyle = k < 0.5 ? `rgba(34,30,20,${0.65 * rnd()})` : k < 0.8 ? `rgba(24,38,22,${0.6 * rnd()})` : `rgba(92,88,74,${0.4 * rnd()})`;   /* 修丑轮：草/碎石笔触降饱和压暗 */   /* 二轮：泥/草/碎石三色对比拉开（rnd 次数不变） */ g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 5); }
   for (let i = 0; i < 60; i++) { const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * 50, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(25,25,18,.35)'); gr.addColorStop(1, 'rgba(15,15,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
   { const r2 = lrng(4711);   // 二轮：草叶笔触 / 石子 / 落叶 / 泥洼（私有随机）
     g.lineCap = 'round';
-    for (let i = 0; i < 1100; i++) { const x = r2() * S, y = r2() * S, a = -Math.PI / 2 + (r2() - 0.5) * 1.1, L = 5 + r2() * 13; g.strokeStyle = `rgba(${44 + r2() * 40 | 0},${78 + r2() * 52 | 0},${34 + r2() * 26 | 0},${0.4 + r2() * 0.5})`; g.lineWidth = 1 + r2() * 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
-    for (let i = 0; i < 650; i++) { const v = 78 + r2() * 96; g.fillStyle = `rgba(${v | 0},${v * 0.97 | 0},${v * 0.9 | 0},${0.4 + r2() * 0.5})`; g.beginPath(); g.ellipse(r2() * S, r2() * S, 1 + r2() * 3.4, 0.8 + r2() * 2.2, r2() * TAU, 0, TAU); g.fill(); }
-    for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(${96 + r2() * 70 | 0},${58 + r2() * 38 | 0},${26 + r2() * 22 | 0},${0.35 + r2() * 0.45})`; g.save(); g.translate(r2() * S, r2() * S); g.rotate(r2() * TAU); g.beginPath(); g.ellipse(0, 0, 3 + r2() * 6, 1.6 + r2() * 3, 0, 0, TAU); g.fill(); g.restore(); }
+    for (let i = 0; i < 1100; i++) { const x = r2() * S, y = r2() * S, a = -Math.PI / 2 + (r2() - 0.5) * 1.1, L = 5 + r2() * 13; g.strokeStyle = `rgba(${28 + r2() * 24 | 0},${44 + r2() * 28 | 0},${26 + r2() * 18 | 0},${0.3 + r2() * 0.35})`;   /* 修丑轮：深墨绿草叶 */ g.lineWidth = 1 + r2() * 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
+    for (let i = 0; i < 650; i++) { const v = 48 + r2() * 58;   /* 修丑轮：石子灰 */ g.fillStyle = `rgba(${v | 0},${v * 0.97 | 0},${v * 0.9 | 0},${0.4 + r2() * 0.5})`; g.beginPath(); g.ellipse(r2() * S, r2() * S, 1 + r2() * 3.4, 0.8 + r2() * 2.2, r2() * TAU, 0, TAU); g.fill(); }
+    for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(${58 + r2() * 38 | 0},${40 + r2() * 24 | 0},${24 + r2() * 16 | 0},${0.28 + r2() * 0.3})`; g.save(); g.translate(r2() * S, r2() * S); g.rotate(r2() * TAU); g.beginPath(); g.ellipse(0, 0, 2.2 + r2() * 4, 1.2 + r2() * 2.2, 0, 0, TAU);   /* 修丑轮：暗褐落叶小片 */ g.fill(); g.restore(); }
     for (let i = 0; i < 26; i++) { const x = r2() * S, y = r2() * S, r = 22 + r2() * 80, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(16,18,14,${0.22 + r2() * 0.24})`); gr.addColorStop(1, 'rgba(16,18,14,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
   }
   return tex(c);
@@ -1319,11 +1319,19 @@ export function buildPrologueSet(renderer, onProgress) {
       g.clearRect(0, 0, w, h);
       for (let i = 0; i < 240; i++) { const x = w / 2 + (DR() - 0.5) * w * 0.92, y = h - Math.pow(DR(), 1.6) * h * 0.92; g.fillStyle = `rgba(${34 + DR() * 26 | 0},${52 + DR() * 30 | 0},${34 + DR() * 20 | 0},${0.3 + DR() * 0.5})`; g.beginPath(); g.arc(x, y, 1.5 + DR() * 7, 0, TAU); g.fill(); }
     }));
-    const hazardMat = decalMat(ctex(256, 64, (g, w, h) => {
-      g.fillStyle = '#c8a41e'; g.fillRect(0, 0, w, h); g.fillStyle = '#17181a';
-      for (let x = -h; x < w + h; x += 44) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 22, h); g.lineTo(x + 22 + h, 0); g.lineTo(x + h, 0); g.fill(); }
-      for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(52,48,38,${DR() * 0.5})`; g.fillRect(DR() * w, DR() * h, 3, 2); }
-    }));
+    const hazardMat = decalMat(ctex(256, 64, (g, w, h) => {   // 修丑轮：暗芥末黄 + 黑条加宽 + 重磨损 + 整体透明度 0.62，不再像斑马线
+      g.fillStyle = '#7d6830'; g.fillRect(0, 0, w, h); g.fillStyle = '#17181a';
+      for (let x = -h; x < w + h; x += 52) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 30, h); g.lineTo(x + 30 + h, 0); g.lineTo(x + h, 0); g.fill(); }
+      for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(52,48,38,${DR() * 0.75})`; g.fillRect(DR() * w, DR() * h, 3, 2); }
+      const hr = lrng(7717);   // 修丑轮：加重磨损走私有随机，不动共享 DR 序列（散布位置不变）
+      for (let i = 0; i < 480; i++) { g.fillStyle = `rgba(52,48,38,${hr() * 0.75})`; g.fillRect(hr() * w, hr() * h, 3, 2); }
+      for (let i = 0; i < 260; i++) g.clearRect(hr() * w, hr() * h, 3 + hr() * 6, 2 + hr() * 3);
+    }), 0.62);
+    const mugMat = new THREE.MeshStandardMaterial({ roughness: 0.52, map: ctex(128, 128, (g, w, h) => {   // 修丑轮：暗红 + 米白条纹马克杯（原共用 redPaint 太艳）
+      g.fillStyle = '#64261f'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#cfc4a8'; g.fillRect(0, 34, w, 9); g.fillRect(0, 52, w, 4); g.fillRect(0, 92, w, 7);
+      const mr = lrng(8813); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(30,18,14,${mr() * 0.35})`; g.fillRect(mr() * w, mr() * h, 2, 2); }
+    }) });
     const kickMat = new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.65, map: ctex(256, 96, (g, w, h) => {
       g.fillStyle = '#7e8580'; g.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(${DR() < 0.5 ? '235,240,236' : '36,40,38'},${0.05 + DR() * 0.09})`; g.fillRect(0, y, w, 1.2); }
@@ -1481,15 +1489,15 @@ export function buildPrologueSet(renderer, onProgress) {
       for (let i = 0; i < 90; i++) { const x = DR() * w, y = h * (0.2 + DR() * 0.6); g.strokeStyle = `rgba(14,16,12,${0.16 + DR() * 0.26})`; g.lineWidth = 1.4 + DR() * 2.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 14 + DR() * 52, y + (DR() - 0.5) * 16); g.stroke(); }
     }));
     plane(8.9, 1.3, pathMat, 7.45, 0.004, 0.8, { rx: -Math.PI / 2, ro: 1 });
-    plane(1.4, 0.26, hazardMat, 9.2, 0.005, 1.78, { rx: -Math.PI / 2 });
-    plane(1.42, 0.28, hazardMat, 13.0, 0.005, 10.66, { rx: -Math.PI / 2 });
+    plane(1.15, 0.17, hazardMat, 9.2, 0.005, 1.78, { rx: -Math.PI / 2 });   // 修丑轮：警戒带缩小
+    plane(1.15, 0.18, hazardMat, 13.0, 0.005, 10.66, { rx: -Math.PI / 2 });   // 修丑轮：警戒带缩小
     const arrowMat = decalMat(ctex(160, 160, (g, w, h) => {
-      g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(214,204,160,.66)';
+      g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(168,152,96,.34)';   // 修丑轮：箭头压暗做旧
       g.fillRect(18, 62, 84, 36); g.beginPath(); g.moveTo(96, 34); g.lineTo(148, 80); g.lineTo(96, 126); g.fill();
-      for (let i = 0; i < 260; i++) { g.clearRect(DR() * w, DR() * h, 3, 3); }
+      for (let i = 0; i < 260; i++) { g.clearRect(DR() * w, DR() * h, 4, 4); } const ar = lrng(6619); for (let i = 0; i < 260; i++) g.clearRect(ar() * w, ar() * h, 4, 4);   // 修丑轮：额外磨损私有随机
     }));
-    plane(0.58, 0.58, arrowMat, 10.55, 0.005, 0.8, { rx: -Math.PI / 2 });
-    plane(0.58, 0.58, arrowMat, 13.0, 0.005, 8.9, { rx: -Math.PI / 2, rz: Math.PI / 2 });   // 箭头朝南（维修门）
+    plane(0.34, 0.34, arrowMat, 10.55, 0.005, 0.8, { rx: -Math.PI / 2 });   // 修丑轮：箭头 0.58→0.34 m
+    plane(0.34, 0.34, arrowMat, 13.0, 0.005, 8.9, { rx: -Math.PI / 2, rz: Math.PI / 2 });   // 修丑轮：箭头缩小   // 箭头朝南（维修门）
     // 墙面水痕（走廊两处 + 维修门一带加重）
     plane(0.8, 2.3, stainMat, 5.05, 1.55, -0.284); plane(0.7, 2.1, stainMat, 10.25, 1.6, -0.284);
     plane(0.8, 2.2, stainMat, 7.85, 1.55, 1.884, { ry: Math.PI });
@@ -1504,7 +1512,7 @@ export function buildPrologueSet(renderer, onProgress) {
     plane(4.14, 0.04, tealMat, 0, 0.995, -2.462); plane(4.14, 0.04, tealMat, 0, 2.205, -2.462);
     pb(0.26, 0.015, 0.34, new THREE.MeshStandardMaterial({ color: 0x6e5638, roughness: 0.8 }), -1.62, 0.976, -2.42, { ry: 0.2 });
     plane(0.22, 0.3, paperMat, -1.62, 0.986, -2.42, { rx: -Math.PI / 2, rz: -0.2 });
-    cyl(0.036, 0.032, 0.095, M.redPaint, 1.72, 1.016, -2.42);
+    cyl(0.036, 0.032, 0.095, mugMat, 1.72, 1.016, -2.42);   // 修丑轮：暗红条纹杯
     pb(0.3, 0.04, 0.22, paperMat, 1.24, 0.988, -2.42, { ry: -0.12 });
     // 墙面：PSI 图表 + 白板（南墙）
     plane(0.9, 1.14, M.darkSteel, -1.8, 1.74, 2.388, { ry: Math.PI, ro: 1 });
@@ -1549,8 +1557,8 @@ export function buildPrologueSet(renderer, onProgress) {
       g.strokeStyle = '#26282a'; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.lineWidth = i % 3 ? 2 : 4; g.beginPath(); g.moveTo(48 + Math.cos(a) * 34, 48 + Math.sin(a) * 34); g.lineTo(48 + Math.cos(a) * 42, 48 + Math.sin(a) * 42); g.stroke(); }
       g.strokeStyle = '#b02a1e'; g.lineWidth = 4; g.beginPath(); g.moveTo(48, 48); g.lineTo(48 + Math.cos(-0.7) * 36, 48 + Math.sin(-0.7) * 36); g.stroke();
     })), -0.12, 0.778, -0.31, { parent: table, rx: -Math.PI / 2 });
-    cyl(0.037, 0.033, 0.098, M.redPaint, 0.79, 0.81, 0.3, { parent: table });
-    ring(0.027, 0.0075, M.redPaint, 0.833, 0.812, 0.3, { parent: table, ry: Math.PI / 2 });
+    cyl(0.037, 0.033, 0.098, mugMat, 0.79, 0.81, 0.3, { parent: table });   // 修丑轮：暗红条纹杯
+    ring(0.027, 0.0075, mugMat, 0.833, 0.812, 0.3, { parent: table, ry: Math.PI / 2 });
     // 椅子：靠背横肋 + 座面前唇
     for (const [y, z] of [[0.66, 0.216], [0.77, 0.227], [0.88, 0.238]]) pb(0.36, 0.03, 0.015, M.darkSteel, 0, y, z, { parent: chair, rx: 0.1 });   // 靠背背面横肋（镜头侧）
     cyl(0.017, 0.017, 0.42, M.chairSeat, 0, 0.462, -0.205, { parent: chair, rz: Math.PI / 2 });
@@ -1622,7 +1630,7 @@ export function buildPrologueSet(renderer, onProgress) {
     pb(0.11, 0.15, 0.055, M.darkSteel, 0, 0.03, 0.032, { parent: strutPivot });
     cyl(0.018, 0.018, 0.12, M.railSteel || M.steel, 0, 0, 0, { parent: strutPivot, rz: Math.PI / 2 });
     cyl(0.046, 0.052, 0.02, M.darkSteel, 0, -0.438, 0, { parent: strutPivot });
-    plane(0.46, 0.34, hazardMat, slotPos.x, 0.0035, slotPos.z, { rx: -Math.PI / 2, rz: -SLOT_ANGLE });
+    plane(0.42, 0.3, hazardMat, slotPos.x, 0.0035, slotPos.z, { rx: -Math.PI / 2, rz: -SLOT_ANGLE });
     pb(0.37, 0.014, 0.25, M.darkSteel, slotPos.x, 0.007, slotPos.z, { ry: -SLOT_ANGLE });
     plane(0.55, 2.3, stainMat, 12.07, 1.5, 10.884, { ry: Math.PI });
     plane(0.55, 2.2, stainMat, 13.93, 1.45, 10.884, { ry: Math.PI });
@@ -1724,7 +1732,7 @@ export function buildPrologueSet(renderer, onProgress) {
     const wet = z > 44 && z < 49 ? 0.5 : 0;
     // 服务区：湿碎石 / 旧水泥（深灰）；树坡：湿落叶和泥；沟底更深
     const n = 0.85 + 0.3 * (Math.sin(x * 1.7 + z * 0.9) * Math.sin(x * 0.6 - z * 1.3) * 0.5 + 0.5);
-    const c = z < 29 ? [0.58 * n, 0.58 * n, 0.55 * n] : [(0.56 - wet * 0.16) * n, (0.47 - wet * 0.13) * n, (0.34 - wet * 0.09) * n];   // 二轮：贴图压深后顶点色抬回，细节可见
+    const c = z < 29 ? [0.5 * n, 0.5 * n, 0.48 * n] : [(0.44 - wet * 0.13) * n, (0.4 - wet * 0.11) * n, (0.33 - wet * 0.08) * n];   // 修丑轮：顶点色去暖压暗，落叶不再橙   // 二轮：贴图压深后顶点色抬回，细节可见
     gcol.set(c, i * 3);
   }
   gGeo.setAttribute('color', new THREE.BufferAttribute(gcol, 3));
@@ -1745,10 +1753,10 @@ export function buildPrologueSet(renderer, onProgress) {
       op.setXYZ(i, x, groundY(x, z) - (inMain || z < 11.35 - e ? 0.5 : 0), z);
       ou.setXY(i, (x + 30) / 4, (73.35 - z) / 4);
       const n = 0.85 + 0.3 * (Math.sin(x * 1.7 + z * 0.9) * Math.sin(x * 0.6 - z * 1.3) * 0.5 + 0.5);
-      const base = z < 29 ? [0.58, 0.58, 0.55] : [0.56, 0.47, 0.34];
+      const base = z < 29 ? [0.5, 0.5, 0.48] : [0.44, 0.4, 0.33];   // 修丑轮：同主地形
       const dOut = Math.max(-30 - x, x - 60, 11.35 - z, z - 73.35, 0), gk = Math.min(1, dOut / 14);
       const g = 0.5 + 0.5 * Math.sin(x * 0.07 + 1.3) * Math.cos(z * 0.05);
-      const grass = [0.27 + 0.05 * g, 0.33 + 0.05 * g, 0.19];
+      const grass = [0.16 + 0.04 * g, 0.2 + 0.04 * g, 0.13];   // 修丑轮：远景草地深墨绿
       oc.set([0, 1, 2].map(k => (base[k] + (grass[k] - base[k]) * gk) * n), i * 3);
     }
     og.setAttribute('color', new THREE.BufferAttribute(oc, 3)); og.computeVertexNormals();
@@ -1961,8 +1969,8 @@ export function buildPrologueSet(renderer, onProgress) {
 
     // ---- 坡道：路缘/黄边线/排水沟格栅/积水/栏杆中横杆与接头底座 ----
     const yellowWorn = decalMat(ctex(256, 64, (g, w, h) => {
-      g.fillStyle = 'rgba(196,158,34,.92)'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 520; i++) { g.fillStyle = `rgba(40,40,36,${DR() * 0.65})`; g.fillRect(DR() * w, DR() * h, 3 + DR() * 7, 2 + DR() * 4); }
+      g.fillStyle = 'rgba(140,116,52,.62)'; g.fillRect(0, 0, w, h);   // 修丑轮：黄边线压暗做旧
+      for (let i = 0; i < 520; i++) { g.fillStyle = `rgba(40,40,36,${DR() * 0.8})`; g.fillRect(DR() * w, DR() * h, 3 + DR() * 7, 2 + DR() * 4); } const yr = lrng(5527); for (let i = 0; i < 240; i++) { g.fillStyle = `rgba(40,40,36,${yr() * 0.8})`; g.fillRect(yr() * w, yr() * h, 3 + yr() * 7, 2 + yr() * 4); }
     }));
     const puddleMat = wetify(new THREE.MeshStandardMaterial({ color: 0x0c1216, roughness: 0.05, metalness: 0.12, envMapIntensity: 1.8, transparent: true, opacity: 0.92 }), WL, { wet: 1, pud: 1, pudScale: 1, glint: 1.55 });
     const puddle = (x, z, rx, rz, y = 0.015) => {
@@ -2056,7 +2064,7 @@ export function buildPrologueSet(renderer, onProgress) {
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 130; i++) { const x = w * (0.18 + DR() * 0.64), y = DR() * h; g.fillStyle = `rgba(${14 + DR() * 26 | 0},${16 + DR() * 22 | 0},${12 + DR() * 16 | 0},${0.3 + DR() * 0.45})`; g.beginPath(); g.ellipse(x, y, 4 + DR() * 15, 3 + DR() * 9, DR() * TAU, 0, TAU); g.fill(); }
       for (let i = 0; i < 26; i++) { g.save(); g.translate(w * (0.3 + DR() * 0.4), DR() * h); g.rotate((DR() - 0.5) * 0.5); g.fillStyle = 'rgba(10,12,10,.62)'; g.beginPath(); g.ellipse(0, 0, 5, 11, 0, 0, TAU); g.fill(); g.restore(); }
-      for (let i = 0; i < 300; i++) { const v = 84 + DR() * 90; g.fillStyle = `rgba(${v | 0},${v * 0.96 | 0},${v * 0.88 | 0},${0.3 + DR() * 0.4})`; g.fillRect(w * (0.16 + DR() * 0.68), DR() * h, 2.4, 2.4); }
+      for (let i = 0; i < 300; i++) { const v = 56 + DR() * 52;   /* 修丑轮：泥路石子灰 */ g.fillStyle = `rgba(${v | 0},${v * 0.96 | 0},${v * 0.88 | 0},${0.3 + DR() * 0.4})`; g.fillRect(w * (0.16 + DR() * 0.68), DR() * h, 2.4, 2.4); }
     });
     mudTex.wrapS = mudTex.wrapT = THREE.RepeatWrapping;
     {
@@ -2118,11 +2126,11 @@ export function buildPrologueSet(renderer, onProgress) {
       g.clearRect(0, 0, w, h); g.lineCap = 'round';
       for (let i = 0; i < 120; i++) {
         const x = w / 2 + (DR() - 0.5) * w * 0.72, bend = (DR() - 0.5) * 44, top = 6 + DR() * 52;
-        g.strokeStyle = `rgba(${52 + DR() * 46 | 0},${92 + DR() * 62 | 0},${40 + DR() * 30 | 0},.96)`;
+        g.strokeStyle = `rgba(${24 + DR() * 26 | 0},${38 + DR() * 30 | 0},${20 + DR() * 18 | 0},.96)`;   // 修丑轮：深墨绿带枯黄（r 接近 g 的那批）
         g.lineWidth = 2.4 + DR() * 2.6;
         g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + bend * 0.3, h * 0.55, x + bend, top); g.stroke();
       }
-      for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(150,128,72,${0.5 + DR() * 0.4})`; g.beginPath(); g.ellipse(DR() * w, 14 + DR() * 44, 2.4, 5.5, (DR() - 0.5) * 0.8, 0, TAU); g.fill(); }
+      for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(96,84,50,${0.35 + DR() * 0.3})`;   /* 修丑轮：草穗暗枯黄 */ g.beginPath(); g.ellipse(DR() * w, 14 + DR() * 44, 2.4, 5.5, (DR() - 0.5) * 0.8, 0, TAU); g.fill(); }
     });
     const grassGeo = (() => {
       const a = new THREE.PlaneGeometry(0.52, 0.44); a.translate(0, 0.2, 0);
@@ -2141,7 +2149,7 @@ export function buildPrologueSet(renderer, onProgress) {
       if (!clearOf(x, z, 0.82)) continue;
       const s = 0.65 + DR() * 0.95;
       grassList.push([x, groundY(x, z) - 0.03, z, (DR() - 0.5) * 0.16, DR() * TAU, (DR() - 0.5) * 0.16,
-        [s, s * (0.8 + DR() * 0.65), s], new THREE.Color(0.52 + DR() * 0.55, 0.74 + DR() * 0.5, 0.4 + DR() * 0.3)]);
+        [s, s * (0.8 + DR() * 0.65), s], new THREE.Color(0.34 + DR() * 0.3, 0.42 + DR() * 0.32, 0.3 + DR() * 0.22)   /* 修丑轮：实例色不再 >1 荧光绿 */]);
     }
     inst(grassGeo, grassMat, grassList);
     const stoneList = [];
@@ -2156,9 +2164,9 @@ export function buildPrologueSet(renderer, onProgress) {
       } else if (DR() < 0.55) { x = -11 + DR() * 58; z = 29.0 + DR() * 2.2; }
       else { x = -14 + DR() * 60; z = DR() < 0.5 ? 12.0 + DR() * 2.1 : 19.7 + DR() * 6; }
       if (z < 11.55 || (Math.abs(x - 20) < 2 && z > 42.5) || (x > 11.4 && x < 14.6 && z < 14.7)) continue;
-      const v = 0.42 + DR() * 0.5, s = 0.45 + DR() * 1.55;
+      const v = 0.16 + DR() * 0.2, s = 0.4 + DR() * 1.1;   // 修丑轮：灰石子、个头收小（原 v 到 0.92 纯白块）
       stoneList.push([x, groundY(x, z) + 0.012, z, DR() * TAU, DR() * TAU, DR() * TAU,
-        [s, s * 0.55, s * (0.7 + DR() * 0.6)], new THREE.Color(v, v * 0.98, v * 0.92)]);
+        [s, s * 0.55, s * (0.7 + DR() * 0.6)], new THREE.Color(v, v * 0.99, v * 0.94)]);
     }
     inst(new THREE.DodecahedronGeometry(0.062, 0),
       new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true }), stoneList, { cast: false });
@@ -2166,8 +2174,8 @@ export function buildPrologueSet(renderer, onProgress) {
       g.clearRect(0, 0, w, h);
       for (let i = 0; i < 90; i++) {
         g.save(); g.translate(DR() * w, DR() * h); g.rotate(DR() * TAU);
-        g.fillStyle = `rgba(${104 + DR() * 78 | 0},${62 + DR() * 44 | 0},${26 + DR() * 26 | 0},${0.75 + DR() * 0.25})`;
-        g.beginPath(); g.ellipse(0, 0, 5 + DR() * 8, 2.6 + DR() * 4, 0, 0, TAU); g.fill(); g.restore();
+        g.fillStyle = `rgba(${52 + DR() * 38 | 0},${36 + DR() * 24 | 0},${20 + DR() * 14 | 0},${0.6 + DR() * 0.25})`;   // 修丑轮：暗褐/暗赭
+        g.beginPath(); g.ellipse(0, 0, 3 + DR() * 4.5, 1.6 + DR() * 2.4, 0, 0, TAU);   /* 修丑轮：叶形小片 */ g.fill(); g.restore();
       }
     });
     const leafList = [];
@@ -2177,8 +2185,8 @@ export function buildPrologueSet(renderer, onProgress) {
       else if (r < 0.66) { x = -14 + DR() * 58; z = 11.6 + DR() * 2.4; }
       else { x = 2 + DR() * 38; z = 30.9 + DR() * 14; }
       if (!clearOf(x, z, 0.55)) continue;
-      const s = 0.8 + DR() * 1.5, v = 0.65 + DR() * 0.6;
-      leafList.push([x, groundY(x, z) + 0.02, z, 0, DR() * TAU, 0, s, new THREE.Color(v, v * 0.92, v * 0.8)]);
+      const s = 0.65 + DR() * 1.0, v = 0.4 + DR() * 0.35;   // 修丑轮：落叶面片缩小压暗
+      leafList.push([x, groundY(x, z) + 0.02, z, 0, DR() * TAU, 0, s, new THREE.Color(v, v * 0.9, v * 0.78)]);
     }
     inst(new THREE.PlaneGeometry(0.62, 0.62).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.32, side: THREE.DoubleSide, roughness: 1 }), leafList);
@@ -2328,9 +2336,9 @@ export function buildPrologueSet(renderer, onProgress) {
       gltf.scene.traverse(o => {
         if (!o.isMesh) return;
         const mat = o.material.clone();
-        if (mat.alphaTest > 0) {   // 二轮：叶色提亮偏冷 + 用自身贴图做微弱自发光托底，夜里读得出叶团体积
-          mat.alphaTest = 0.4; mat.color.multiply(new THREE.Color(1.22, 1.42, 1.26));
-          if (mat.emissive) { mat.emissive.setHex(0x1a2b20); if (mat.map) mat.emissiveMap = mat.map; }
+        if (mat.alphaTest > 0) {   // 修丑轮：二轮提亮过头（亮绿像白天）→ 叶色乘收到二轮前以下，emissive 只留极弱托底读层次
+          mat.alphaTest = 0.4; mat.color.multiply(new THREE.Color(0.58, 0.66, 0.6));
+          if (mat.emissive) { mat.emissive.setHex(0x0a140e); mat.emissiveIntensity = 0.5; if (mat.map) mat.emissiveMap = mat.map; }
         } else mat.color.multiplyScalar(1.0);   // 树干不再压暗
         addSway(mat, { flutter: mat.alphaTest > 0 ? 0.0015 : 0 });   // batch2：树干 + 树叶同一套主摆，叶片再细抖
         const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
@@ -2345,7 +2353,7 @@ export function buildPrologueSet(renderer, onProgress) {
       const rt = new THREE.WebGLRenderTarget(tw, th, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
       {
         const sc = new THREE.Scene(), g = new THREE.Group(), root = gltf.scene.clone(true);
-        root.traverse(o => { if (o.isMesh) { const m = o.material; o.material = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.color.clone().multiply(new THREE.Color(1.25, 1.42, 1.28)), alphaTest: m.alphaTest > 0 ? 0.4 : 0, side: THREE.DoubleSide }); } });   // 二轮：替身贴图源头提亮
+        root.traverse(o => { if (o.isMesh) { const m = o.material; o.material = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.color.clone().multiply(new THREE.Color(0.72, 0.8, 0.74))   /* 修丑轮：替身源头收回 */, alphaTest: m.alphaTest > 0 ? 0.4 : 0, side: THREE.DoubleSide }); } });   // 二轮：替身贴图源头提亮
         root.position.y = -bb.min.y; g.add(root); g.scale.setScalar(1 / mh); sc.add(g);
         const cam = new THREE.OrthographicCamera(-Wd, Wd, 1, 0, 0.1, 20); cam.position.set(0, 0, 8);
         const prevT = renderer.getRenderTarget(), prevC = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
@@ -2357,7 +2365,7 @@ export function buildPrologueSet(renderer, onProgress) {
       const pb = pa.clone().rotateY(Math.PI / 2);
       const ig = mergeGeometries([pa, pb], false);
       const nr = ig.attributes.normal; for (let i = 0; i < nr.count; i++) { const v = new THREE.Vector3(nr.getX(i) * 0.35, 0.9, nr.getZ(i) * 0.35).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
-      const imat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.92, color: new THREE.Color(1.02, 1.18, 1.08), emissive: 0x16241b, emissiveMap: rt.texture });   // 二轮：替身提亮+冷绿托底，不再是黑卡片
+      const imat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.92, color: new THREE.Color(0.52, 0.6, 0.56), emissive: 0x08110c, emissiveIntensity: 0.5, emissiveMap: rt.texture });   // 修丑轮：替身同收，夜里是暗剪影带层次
       addSway(imat);   // batch2：远处替身面片也跟着摆（不抖）
       const imp = new THREE.InstancedMesh(ig, imat, n); imp.count = 0; imp.castShadow = false; imp.receiveShadow = true; imp.userData.tree = true;
       imp.userData.dispose = () => rt.dispose();

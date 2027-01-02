@@ -176,16 +176,26 @@ export function branchSkeletonGeometry(cx, cz, topY, spread, seed = 3) {
   return mergeGeometries(parts, false);
 }
 // 叶卡/替身/体积团共用的冠层分级（须在 addSway 之前调，addSway 会保留这层 onBeforeCompile）
+// 四轮回归修复：体积团 userData.noCam 不进相机射线、且叶簇纹理近不透明，相机埋进冠层时
+// 整屏大绿片糊脸（00G 出生点 slope-001、00F 网片多路同类）。移单棵树治不了相机路径，
+// 改近镜头淡出：离相机 1.35 m 内 alpha 全侵蚀、2.7 m 外全保留，中间平方曲线碎边过渡。
+// 叶卡/体积团/灌木/替身共用本函数，一处覆盖；替身在 17 m 外不受影响，阴影深度材质不动。
 export function canopyGrade(mat, { grad = 1, y0 = 0, y1 = 1 } = {}) {
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;
   mat.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCanP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCanP = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCanP; varying vec3 vCanW;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vCanP = position;
+        #ifdef USE_INSTANCING
+          vCanW = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+        #else
+          vCanW = (modelMatrix * vec4(position, 1.0)).xyz;
+        #endif`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vCanP;
+        varying vec3 vCanP; varying vec3 vCanW;
         float canHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float canNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
           return mix(mix(canHash(i), canHash(i + vec2(1., 0.)), f.x), mix(canHash(i + vec2(0., 1.)), canHash(i + vec2(1., 1.)), f.x), f.y); }`)
@@ -196,10 +206,12 @@ export function canopyGrade(mat, { grad = 1, y0 = 0, y1 = 1 } = {}) {
         float canK = mix(1., mix(0.5, 1.24, smoothstep(0.12, 0.96, canY)) * mix(0.6, 1.06, canR) * (0.8 + 0.4 * canN), ${grad.toFixed(2)});
         diffuseColor.rgb *= canK;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.94, 1.07, 0.86), canN * 0.45 * ${grad.toFixed(2)});
-        diffuseColor.a *= 0.84 + 0.3 * canNoise(vCanP.xy * 23. + vCanP.z * 17.);`)
+        diffuseColor.a *= 0.84 + 0.3 * canNoise(vCanP.xy * 23. + vCanP.z * 17.);
+        float canNear = smoothstep(1.35, 2.7, distance(vCanW, cameraPosition));
+        diffuseColor.a *= canNear * canNear;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= canK;');
   };
-  mat.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : 'can') + '|canopy' + grad + '/' + y0.toFixed(2) + '/' + y1.toFixed(2); };
+  mat.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : 'can') + '|canopy-nearfade' + grad + '/' + y0.toFixed(2) + '/' + y1.toFixed(2); };
   mat.needsUpdate = true;
   return mat;
 }

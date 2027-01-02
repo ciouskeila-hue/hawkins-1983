@@ -549,7 +549,7 @@ export function createPrologue(api) {
       rotBoneWorld(B.armL, _fwd, Math.sin(t * 0.52 + ph * 1.7) * 0.014 * idleK);
       rotBoneWorld(B.armR, _fwd, Math.sin(t * 0.52 + ph * 1.7 + 0.4) * 0.014 * idleK);
       if (a === eleven && TK.holding) {   // 三轮：念力蓄力手指张开+高频微颤、头低压（原直接跳过，手是死的）
-        for (let i = 0; i < a._fingers.length; i++) rotBoneWorld(a._fingers[i], _lat, -0.06 + Math.sin(t * 23 + i * 1.7) * 0.012);
+        for (let i = 0; i < a._fingers.length; i++) rotBoneWorld(a._fingers[i], _lat, -0.02 + Math.sin(t * 23 + i * 1.7) * 0.008);   // 技能修复：原 -0.06 与爪形叠加把手指掰过头
         rotBoneWorld(B.head, _lat, 0.07 + Math.sin(t * 17) * 0.006);
         rotBoneWorld(B.chest, _lat, 0.05);
       } else if (moveK < 0.4 && camera.position.distanceToSquared(a.pos) < 81) {
@@ -900,7 +900,7 @@ export function createPrologue(api) {
   }
   async function missionFail(a) {
     if (failing) return;
-    failing = true; P.caught = true;
+    failing = true; P.caught = true; P.failCount = (P.failCount || 0) + 1;   // latch：caught 是瞬态（墙钟 failScreen 后自动恢复），CI 轮询会漏检
     const ep = P.epoch;
     const name = PEOPLE_NAME.get(a) || '他';
     if (TK.holding) tkRelease(true);

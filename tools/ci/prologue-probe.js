@@ -40,6 +40,7 @@ module.exports = async T => {
     const aim = await aimAtActor(who);
     note({ [label + ' aim']: aim.cand, allowed: aim.s && aim.s.tk.allowed });
     if (!aim.ok) { bug(`${label}: 准星对着 ${who} 但念力目标是 ${aim.cand}（瞄了 3 游戏秒）`, { state: H.summary(aim.s) }); return aim.s; }
+    const fail0 = (await snap())?.failCount || 0;
     await mouse('mousePressed');
     // 按住直到人被举起且蓄力 ≥0.6（lifted 非空 + TK.charge），再拍、再扔
     const held = await waitState(label + ' 举起', s => s && s.lifted.length > 0 && s.tk.charge >= 0.6,
@@ -55,7 +56,7 @@ module.exports = async T => {
     note({ [label + ' after']: downed.s && downed.s.lifted });
     // 暴露判定：落地 1.6 游戏秒或举着 6 游戏秒 → missionFail → caught → 回检查点
     // （failScreen 内部是墙钟 setTimeout，恢复以状态为准：caught 先真后假且念力恢复）
-    const failed = await waitState(label + ' 任务失败', s => s && s.caught, { game: 10, expect: false });
+    const failed = await waitState(label + ' 任务失败', s => s && (s.caught || (s.failCount || 0) > fail0), { game: 10, expect: false });
     const back = await waitState(label + ' 回检查点', s => s && !s.caught && s.tk.allowed,
       { game: 30, expect: false });
     await keyShot(label + ' 失败后回检查点', back.s);

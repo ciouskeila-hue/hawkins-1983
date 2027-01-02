@@ -1192,8 +1192,10 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
   //   注意序章 lifeOverlay 还会在念力时叠 -0.06 rad/关节的伸直+颤（prologue.js，只读不改），
   //   所以这里爪形蜷曲量已留余量，叠完是张开微蜷的蓄力手型，不是握拳也不是僵直。
   const F_RELAX = { thumb: 0.20, index: 0.24, middle: 0.32, ring: 0.42, pinky: 0.52 };
-  const F_TK = { thumb: 0.34, index: 0.10, middle: 0.38, ring: 0.58, pinky: 0.72 };
-  const F_SPREAD = { thumb: 14, index: 10, middle: 3, ring: -5, pinky: -12 };   // 度，念力张开时指根外展
+  // 技能修复：原爪形蜷曲过量（小指 0.72×150°≈108°）+ 外展过大，00B 蓄力特写手指掰成扇形钩爪（用户指认 bug）。
+  // 收成张开微蜷：五指基本伸直指向目标、末端轻蜷发力，外展只留几度。
+  const F_TK = { thumb: 0.16, index: 0.04, middle: 0.10, ring: 0.16, pinky: 0.22 };
+  const F_SPREAD = { thumb: 6, index: 4, middle: 1, ring: -2, pinky: -5 };   // 度，念力张开时指根外展
   const fKind = name => /thumb/i.test(name) ? 'thumb' : /index/i.test(name) ? 'index' : /middle/i.test(name) ? 'middle' : /ring/i.test(name) ? 'ring' : 'pinky';
   const fingerLife = (dt, st, ctx) => {
     const ovW = clamp(st.ovW || 0, 0, 1);
@@ -1241,7 +1243,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       // 腕：念力时手腕微屈蓄力（指尖朝目标压），idle 带呼吸级微动；走路腕滞后已在 4b 叠
       if (ovW > 0.01 || ctx.idleW > 0.5) {
         _g.crossVectors(UP, S.fw || _f).normalize();
-        rotWorld(A.hd, _g, (ovW * 6 + Math.sin(S.breath + (s === 'L' ? 0 : 0.5)) * 1.2 * ctx.idleW) * DEG * gate);
+        rotWorld(A.hd, _g, (ovW * 3 + Math.sin(S.breath + (s === 'L' ? 0 : 0.5)) * 1.2 * ctx.idleW) * DEG * gate);
       }
     }
   };

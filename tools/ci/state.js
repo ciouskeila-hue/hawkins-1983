@@ -21,7 +21,7 @@ const SNAP_EXPR = `(() => { const P = window.__pro; if (!P || !P.cast || !P.W) r
   const W = P.W, TK = P.TK || {}, r2 = v => +(+v).toFixed(2), r3 = v => +(+v).toFixed(3);
   const pos = a => a && a.pos ? a.pos.toArray().map(r2) : null;
   return { phase: P.phase, cp: P.cp, canMove: !!P.canMove, inCine: !!P.inCine, sus: r2(P.sus || 0),
-    caught: !!P.caught, t: r3(P.t || 0), fps: P.fps ? r2(P.fps) : null, epoch: P.epoch,
+    caught: !!P.caught, failCount: P.failCount || 0, t: r3(P.t || 0), fps: P.fps ? r2(P.fps) : null, epoch: P.epoch,
     pos: pos(P.cast.eleven), yaw: window.__game ? r2(window.__game.state.yaw) : null,
     pitch: window.__game ? r2(window.__game.state.pitch) : null,
     cam: window.__game ? window.__game.camera.position.toArray().map(r2) : null,

@@ -35,7 +35,15 @@ export function makeFace(model, actor) {
   // Nancy's per-eye gains set the resting lid influences (rest blinkL 0.32 / blinkR 0.275 with LID_REST 0.45):
   //   measured on the bind mesh with the round-13 lid fix + eyeball scales, both upper lids cover ~1.2 mm of the iris top and touch its bottom
   const GL = 0.32 / 0.45, GR = 0.275 / 0.45;
-  const P_UP = NAN ? 2 : PITCH_UP, P_DN = NAN ? 12 : PITCH_DN, LID_REST = NAN ? 0.45 : 0;
+  const P_UP = NAN ? 2 : PITCH_UP, P_DN = NAN ? 12 : PITCH_DN;
+  // 四轮：非 Nancy 也不再 0 静息眼皮（全睁 = 瞪眼）。0.07 的上眼皮落下量 + 随视线俯仰/呼吸微调（update 里算），
+  //   RP 低模 LID_MAX 0.8 折算后约 0.056，不会把眼睛压成一条缝
+  const LID_REST = NAN ? 0.45 : 0.07;
+  // 四轮：RP 扫描（eric/carla/claudia）有 eyebrow_l/r 骨，eleven/brenner 没有眉骨也没有眉毛形态键（GLB 实查）——
+  //   有骨的做眉毛微动（说话/抬眼时抬眉），没骨的只能靠贴图，程序层补不了
+  const brows = [];
+  model.traverse(o => { if (o.isBone && /^eyebrow_[lr]$/i.test(o.name)) brows.push({ bone: o, rest: o.position.clone(), side: /_l$/i.test(o.name) ? -1 : 1 }); });
+  let enhanced = false;   // 四轮：材质增强懒执行（见 enhanceMaterials 注释）
   const FIX = NAN ? nancyFaceFix(model, lids) : null;
   // batch1：没有眨眼形态键、只有 CC 眼骨（下载路人）→ 程序化眼皮（makeLidCaps，init 时建）；南希 / 其他有形态键的模型 lids 非空，不走这里
   const PROC_LID = !lids.length && eyes.some(e => CC_EYE_RE.test(e.bone.name));
@@ -135,6 +143,10 @@ export function makeFace(model, actor) {
       dt = Math.min(dt, 0.1);
       st.t += dt;
       if (!st.inited) init();
+      // 四轮：材质增强必须等第一帧 update 才做——序章在 Actor 构造（makeFace）之后还会 traverse 换一遍材质
+      //   （prologue.js 人物材质大改：eleven_skin/tripo/rp_* 换成 MeshPhysicalMaterial 新实例），
+      //   在 makeFace 里注入的 onBeforeCompile 会被换掉的实例一起丢掉。第一帧时序章那遍已经跑完。
+      if (!enhanced) { enhanced = true; try { enhanceMaterials(model, NAN); } catch (err) { console.warn('face-life material enhance failed', err); } }
       st.coolT -= dt; st.busyT -= dt;
 
       // ---- 眼睛看哪里
@@ -210,11 +222,16 @@ export function makeFace(model, actor) {
         _d.copy(_f).applyAxisAngle(UP, st.yaw * DEG);
         _ax.crossVectors(_d, UP); if (_ax.lengthSq() > 1e-6) { _ax.normalize(); _d.applyAxisAngle(_ax, st.pitch * DEG); }
         _d.normalize();
-        // Nancy: both eyes converge on a point ~20 eye-spacings ahead (≈1.3 m) instead of staring parallel (reads as a blank stare)
+        // 双眼聚散：两眼对准前方一个点而不是平行直视（平行 = 空洞瞪眼，布伦纳近景对话最明显）。
+        //   Nancy 原有 20 倍眼距（≈1.3 m）；四轮推广到所有人：有对话/看向目标时收近到 12 倍（≈0.8 m），
+        //   待机远望 26 倍（≈1.7 m），在两者之间平滑过渡，不一帧跳
         let sep = 0;
-        if (NAN && eyes.length === 2) {
+        if (eyes.length === 2) {
+          const near = (D && D.look) || (tg && tg.has) || talking();
+          const wantK = NAN ? 20 : (near ? 12 : 26);
+          st.convK = (st.convK ?? wantK) + (wantK - (st.convK ?? wantK)) * (1 - Math.exp(-dt * 3));
           eyes[0].bone.getWorldPosition(_em); eyes[1].bone.getWorldPosition(_e2); sep = _em.distanceTo(_e2);
-          _em.add(_e2).multiplyScalar(0.5).addScaledVector(_d, sep * 20);
+          _em.add(_e2).multiplyScalar(0.5).addScaledVector(_d, sep * st.convK);
         }
         for (const e of eyes) {
           const b = e.bone, p = b.parent;
@@ -245,8 +262,12 @@ export function makeFace(model, actor) {
           if (st.dbl) { st.dbl = false; st.second = true; st.next = st.t + rand(0.08, 0.16); }
         }
       }
-      // 往下看时上眼皮跟着落一点
-      const lidT = eyes.length ? LID_REST + clamp(-st.pitch / P_DN, 0, 1) * (NAN ? 0.18 : 0.28) : 0;
+      // 往下看时上眼皮跟着落一点，往上看睁开一点；静息量带呼吸级慢漂移，不是一条死线
+      const lidT = eyes.length ? LID_REST
+        + clamp(-st.pitch / P_DN, 0, 1) * (NAN ? 0.18 : 0.28)
+        - clamp(st.pitch / P_UP, 0, 1) * (NAN ? 0 : 0.045)
+        + (NAN ? 0 : Math.sin(st.t * 0.45 + (st.driftPh || 0)) * 0.014)
+        : 0;
       st.lid += (lidT - st.lid) * (1 - Math.exp(-dt * 12));
       const val = Math.max(v, st.lid) * LID_MAX;
       // Nancy: eyeballs hide near the blink peak (the dark sockets + lid backstops stay, so any remaining slit reads as a lash line, not white);
@@ -266,8 +287,163 @@ export function makeFace(model, actor) {
         if (x.b != null) inf[x.b] = val;
       }
       if (caps) for (const c of caps) c.set(c.side === 'L' ? blinkL : blinkR);   // batch1：程序化眼皮
+      // 四轮：眉毛微动（只有 RP 扫描有 eyebrow 骨）。说话时眉毛随语气起伏、抬眼时抬眉、眨眼时轻压；
+      //   左右带一点不对称。位移沿世界 Y 换到父骨空间，幅度 ≤3 mm，不动判定/碰撞
+      if (brows.length) {
+        const talkK = talking() ? 0.5 + 0.5 * Math.sin(st.t * 2.7 + Math.sin(st.t * 0.9) * 2) : 0;
+        const raise = clamp(st.pitch / P_UP, 0, 1) * 0.0016 + talkK * 0.0018 - v * 0.0012
+          + Math.sin(st.t * 0.31 + (st.driftPh || 0)) * 0.0005;
+        st.browY = (st.browY ?? 0) + (raise - (st.browY ?? 0)) * (1 - Math.exp(-dt * 9));
+        for (const br of brows) {
+          const p = br.bone.parent; if (!p) continue;
+          p.getWorldQuaternion(_qp);
+          const ps = Math.abs(p.getWorldScale(_em).y) || 1;
+          _e2.set(0, (st.browY + br.side * Math.sin(st.t * 0.53) * 0.0004) / ps, 0).applyQuaternion(_qp.invert());
+          br.bone.position.copy(br.rest).add(_e2);
+        }
+      }
     },
   };
+}
+
+// ---------------------------------------------------------------- 四轮：脸/手材质增强
+// 证据（GLB 实查）：eleven_skin 是 MakeHuman 1024 图集（脸只占右上约 1/4、手在底部小岛），无 normal map；
+//   brenner tripo_material 是整身 1024 图集（脸约 150 px，头发/西装/手同图集）；RP 三人单张 rp_* 图集（制服+皮肤+头发）。
+//   几何/贴图改不了，程序层能补的是：皮肤次表面感（暖色边缘散射）、毛孔级法线扰动+粗糙度变化、
+//   头发丝噪声、眼球清漆高光（catchlight）+巩膜提亮/角膜缘暗环。全部按 albedo 颜色分拣皮肤/头发，
+//   图集材质不会把西装/制服也涂成皮肤。Nancy 有自己的脸部 shader（nancyFaceFix），只增强她的眼球/牙齿。
+//   注入链：onBeforeCompile 先调原有钩子（序章 albedoGrade 等），再叠我们的 chunk 替换；
+//   customProgramCacheKey 串上原 key，避免和没注入的同名材质共用程序。
+const HK_NOISE_GLSL = `
+  varying vec2 vHkUv;
+  float hkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float hkNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hkHash(i), hkHash(i + vec2(1, 0)), f.x), mix(hkHash(i + vec2(0, 1)), hkHash(i + vec2(1, 1)), f.x), f.y);
+  }
+  float hkSkinW; float hkHairW; float hkPore; float hkStrand; float hkFade;   // 无初始化器：ANGLE 拒全局初始化，main 里赋值
+`;
+function hkInject(mat, mode) {
+  // mode: 'skin' 纯皮肤材质 | 'atlas' 图集（按颜色分拣） | 'hair' 纯头发 | 'eye' 眼球
+  if (!mat || !mat.isMeshStandardMaterial || mat.userData.hkFace4) return mat;
+  mat.userData.hkFace4 = mode;
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;
+  mat.onBeforeCompile = function (sh, r) {
+    if (prev) prev.call(this, sh, r);
+    if (sh.fragmentShader.includes('hkFace4')) return;
+    sh.vertexShader = 'varying vec2 vHkUv;\n' + sh.vertexShader.replace(
+      '#include <uv_vertex>', '#include <uv_vertex>\n  vHkUv = uv;');
+    let body;
+    if (mode === 'eye') {
+      body = `
+      { // hkFace4 eye：巩膜提亮去黄 + 角膜缘暗环（眼球贴图是径向的：中心虹膜、外圈巩膜）
+        hkSkinW = 0.0; hkHairW = 0.0; hkPore = 0.5; hkStrand = 0.5; hkFade = 1.0;
+        float hkD = distance(vHkUv, vec2(0.5));
+        float hkSclera = smoothstep(0.10, 0.17, hkD) * (1.0 - smoothstep(0.30, 0.49, hkD));
+        float hkLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(hkLum) * vec3(1.14, 1.09, 1.01), hkSclera * 0.55);
+        diffuseColor.rgb *= 1.0 - 0.38 * exp(-pow((hkD - 0.115) / 0.020, 2.0));
+      }`;
+    } else {
+      body = `
+      { // hkFace4 ${mode}
+        hkSkinW = 0.0; hkHairW = 0.0; hkPore = 0.5; hkStrand = 0.5; hkFade = 1.0;
+        vec3 hkC = diffuseColor.rgb;
+        float hkL = dot(hkC, vec3(0.2126, 0.7152, 0.0722));
+        float hkMx = max(max(hkC.r, hkC.g), hkC.b), hkMn = min(min(hkC.r, hkC.g), hkC.b);
+        float hkSat = (hkMx - hkMn) / max(hkMx, 1e-4);
+        ${mode === 'skin' ? 'hkSkinW = 1.0;'
+          : mode === 'hair' ? 'hkHairW = 1.0;'
+          : `// 图集分拣：皮肤 = 偏暖（r>b）+ 中等饱和 + 不太暗；头发 = 灰/棕低饱和中亮（布伦纳灰发），
+        //   西装/制服暗部（hkL<0.03）和白衬衫（高亮低饱和）都不进这两类
+        hkSkinW = smoothstep(0.04, 0.16, (hkC.r - hkC.b) / max(hkC.r, 1e-3)) * smoothstep(0.10, 0.30, hkSat) * smoothstep(0.015, 0.06, hkL);
+        hkHairW = smoothstep(0.025, 0.06, hkL) * (1.0 - smoothstep(0.30, 0.48, hkL)) * (1.0 - smoothstep(0.16, 0.34, hkSat)) * (1.0 - hkSkinW);`}
+        hkPore = hkNoise(vHkUv * 420.0) * 0.6 + hkNoise(vHkUv * 150.0) * 0.4;
+        hkStrand = hkNoise(vec2(vHkUv.x * 1500.0, vHkUv.y * 120.0));
+        float hkMottle = hkNoise(vHkUv * 130.0);
+        // 皮肤：大面积斑驳明暗（血色不均）+ 轻微暖色；头发：发丝明暗条纹，破掉灰白头盔的平
+        diffuseColor.rgb *= 1.0 + (hkMottle - 0.5) * 0.07 * hkSkinW + (hkStrand - 0.5) * 0.14 * hkHairW;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.035, 0.985, 0.955), hkSkinW * 0.6);
+      }`;
+    }
+    sh.fragmentShader = HK_NOISE_GLSL + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + body)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { // hkFace4 rough：毛孔/发丝让粗糙度逐像素变化，高光不再是一整片塑料
+        roughnessFactor = clamp(roughnessFactor + (hkPore - 0.5) * 0.12 * hkSkinW + (hkStrand - 0.5) * 0.16 * hkHairW, 0.06, 1.0);
+        hkFade = 1.0 - smoothstep(1.4, 3.0, length(vViewPosition));
+      }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { // hkFace4 bump：导数式凹凸（无切线），毛孔+发丝在近景脸/手特写里读得出来，远景淡出防闪烁
+        float hkH = hkPore * hkSkinW + hkStrand * hkHairW * 0.8;
+        float hkBump = (0.0018 * hkSkinW + 0.0025 * hkHairW) * hkFade;   // 导数凹凸量级极小：0.3/0.035 都把脸打成斑马纹（本地截图实证两轮），0.002 才是毛孔级
+        if (hkBump > 0.003) {
+          vec3 hkSx = dFdx(-vViewPosition), hkSy = dFdy(-vViewPosition);
+          float hkHx = dFdx(hkH), hkHy = dFdy(hkH);
+          vec3 hkR1 = cross(hkSy, normal), hkR2 = cross(normal, hkSx);
+          float hkDet = dot(hkSx, hkR1);
+          vec3 hkGrad = sign(hkDet) * (hkHx * hkR1 + hkHy * hkR2);
+          normal = normalize(abs(hkDet) * normal - hkBump * hkGrad);
+        }
+      }`)
+      // r160: outgoingLight 在 aomap_fragment 之后才声明，SSS 必须挂 envmap_fragment 之后（挂 aomap 会编译失败、整网格消失）
+      .replace('#include <envmap_fragment>', `#include <envmap_fragment>
+      { // hkFace4 sss：暖色边缘散射（耳/鼻翼/手指逆光透红的近似）+ 头发边缘光；按已有光量缩放，暗处不自发光
+        float hkFres = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        float hkAmb = clamp(dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(0.333)) * 2.6, 0.0, 1.0);
+        outgoingLight += hkFres * hkAmb * (hkSkinW * vec3(0.085, 0.030, 0.022) + hkHairW * vec3(0.045, 0.042, 0.040));
+      }`);
+  };
+  mat.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|hkFace4-' + mode; };
+  mat.needsUpdate = true;
+  return mat;
+}
+// Standard → Physical（清漆/ sheen）：Physical.copy 对源上没有的字段做 .copy() 会崩，先补默认值（同序章 toPhysical 的做法）
+function hkToPhysical(m) {
+  if (m.isMeshPhysicalMaterial) return m;
+  const d = new THREE.MeshPhysicalMaterial();
+  for (const k in d) if (m[k] === undefined) m[k] = d[k];
+  const p = new THREE.MeshPhysicalMaterial(); p.copy(m); p.name = m.name;
+  p.userData = { ...m.userData };
+  return p;
+}
+function enhanceMaterials(model, isNancy) {
+  model.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const fix = m => {
+      if (!m || !m.isMeshStandardMaterial) return m;
+      const n = m.name || '';
+      if (/Eyeball/i.test(n)) {
+        // 眼球：清漆层 = 角膜，灯下出一个锐利 catchlight；粗糙度压低、环境反射抬高
+        const p = hkToPhysical(m);
+        p.roughness = Math.min(p.roughness, 0.06); p.envMapIntensity = Math.max(p.envMapIntensity, 1.55);
+        p.clearcoat = 1; p.clearcoatRoughness = 0.06; p.specularIntensity = 1.15; p.ior = 1.38;
+        return hkInject(p, 'eye');
+      }
+      if (/Teeth/i.test(n)) {
+        const p = hkToPhysical(m);
+        p.roughness = Math.min(p.roughness, 0.30); p.clearcoat = 0.55; p.clearcoatRoughness = 0.25;
+        p.envMapIntensity = Math.max(p.envMapIntensity, 0.55);
+        return p;
+      }
+      if (/EyeSocket/i.test(n)) { m.color.multiplyScalar(0.55); m.roughness = Math.max(m.roughness, 0.6); return m; }   // 眼窝压暗，眼球才立得住
+      if (/Mouth/i.test(n)) { m.roughness = Math.min(m.roughness, 0.38); return m; }   // 口腔湿润反光
+      if (isNancy) return m;   // Nancy 脸部有专用 shader，只增强眼球/牙齿/眼窝/口腔
+      if (n === 'eleven_skin' || /_skin$/i.test(n)) {
+        if (m.isMeshPhysicalMaterial && !m.sheen) { m.sheen = 0.28; m.sheenRoughness = 0.55; m.sheenColor.setHex(0xd8a08c); }
+        return hkInject(m, 'skin');
+      }
+      if (n === 'eleven_head' || /hair/i.test(n)) {
+        const p = hkToPhysical(m);
+        if (!p.sheen) { p.sheen = 0.5; p.sheenRoughness = 0.42; p.sheenColor.setHex(0x9a8a7a); }
+        p.roughness = Math.max(p.roughness, 0.82);
+        return hkInject(p, 'hair');
+      }
+      if (/^tripo_material/.test(n) || /^rp_.*_mat$/.test(n)) return hkInject(m, 'atlas');
+      return m;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
+  });
 }
 
 // Nancy's bind pose uses +x forward and +y up.

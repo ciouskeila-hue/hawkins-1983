@@ -408,7 +408,7 @@ export function createPrologue(api) {
     const body = {
       // 病号服：奶油底+斑点被暖灯打成黄塑料 —— 亮像素去饱和并往冷灰蓝拉，斑点对比保留
       gown: `float hkL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(hkL) * vec3(0.90, 0.96, 1.08), 0.55);`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(hkL) * vec3(0.95, 0.98, 1.02), 0.50);`,
       // 西装：暗部抬起并带蓝（平黑→炭蓝，翻领/衬衫/领带的明暗差从贴图里读出来），亮部（衬衫）不动
       suit: `float hkL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float hkDark = 1.0 - smoothstep(0.008, 0.075, hkL);
@@ -456,9 +456,9 @@ export function createPrologue(api) {
         if (/Mouth|EyeSocket/.test(n)) { m.roughness = 0.45; m.envMapIntensity = 0.25; return m; }
         if (n === 'eleven_gown') {
           const p = toPhysical(m);
-          p.color.setRGB(0.88, 0.89, 0.93);            // 三轮：二轮冷灰蓝过头像蓝裙子，收回近白带一点冷（乘贴图）
+          p.color.setRGB(0.90, 0.89, 0.90);            // 三轮：二轮冷灰蓝过头像蓝裙子，收回近白带一点冷（乘贴图）
           p.roughness = 0.97; p.envMapIntensity = 0.16; p.specularIntensity = 0.35;
-          p.sheen = 0.65; p.sheenRoughness = 0.55; p.sheenColor.setHex(0xb9c8dc);   // 布料逆光绒边，替掉塑料高光
+          p.sheen = 0.65; p.sheenRoughness = 0.55; p.sheenColor.setHex(0xd8d4c8);   // 布料逆光绒边，替掉塑料高光
           weave(p, 16, 0.4); albedoGrade(p, 'gown');
           CHAR.gown = p; return p;
         }
@@ -1284,8 +1284,8 @@ export function createPrologue(api) {
     CHAR.wet += ((indoor(eleven.pos.x, eleven.pos.z) ? 0 : 1) - CHAR.wet) * Math.min(1, dt * 0.25);
     if (CHAR.gown) {
       const w = CHAR.wet;
-      CHAR.gown.color.setRGB(lerp(0.88, 0.62, w), lerp(0.89, 0.64, w), lerp(0.93, 0.68, w));
-      CHAR.gown.roughness = lerp(0.97, 0.7, w); CHAR.gown.envMapIntensity = lerp(0.16, 0.38, w);
+      CHAR.gown.color.setRGB(lerp(0.90, 0.60, w), lerp(0.89, 0.59, w), lerp(0.90, 0.58, w));
+      CHAR.gown.roughness = lerp(0.97, 0.78, w); CHAR.gown.envMapIntensity = lerp(0.16, 0.26, w);
       CHAR.gown.sheen = lerp(0.65, 0.3, w);
     }
     if (CHAR.skin) { CHAR.skin.roughness = lerp(0.68, 0.5, CHAR.wet); CHAR.skin.envMapIntensity = lerp(0.3, 0.45, CHAR.wet); }

@@ -603,11 +603,25 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     S.breath += dt * (S.breathRate + S.exert * 0.35) * Math.PI * 2;
     const b = Math.sin(S.breath), amp = (0.35 + 0.65 * idleW) * (1 + S.exert * 1.8);
     if (chest && !far) rotWorld(chest, _l, b * 0.7 * DEG * amp);
-    if (!far) for (const c of clavs) {
-      c.getWorldPosition(_v); const arm = c.children.find(x => x.isBone); if (!arm) continue;
+    // 四轮：左右肩呼吸不对称（相位差 0.35 rad、幅度差 25%），不再两肩同升同降像提线木偶；
+    //   胸口带一点呼吸扭转。clavs 顺序 [L, R]
+    if (chest && !far) rotWorld(chest, UP, Math.sin(S.breath - 0.6) * 0.35 * DEG * amp * idleW);
+    if (!far) clavs.forEach((c, ci) => {
+      c.getWorldPosition(_v); const arm = c.children.find(x => x.isBone); if (!arm) return;
       arm.getWorldPosition(_v2); _v2.sub(_v).normalize();
-      const ax = _v.crossVectors(_v2, UP); if (ax.lengthSq() < 1e-6) continue;
-      rotWorld(c, ax.normalize(), (b * 0.5 + 0.5) * 1.1 * DEG * amp);
+      const ax = _v.crossVectors(_v2, UP); if (ax.lengthSq() < 1e-6) return;
+      const bb = Math.sin(S.breath + ci * 0.35);
+      rotWorld(c, ax.normalize(), (bb * 0.5 + 0.5) * 1.1 * DEG * amp * (ci ? 0.78 : 1.05));
+    });
+    // 四轮：转身时上身先行（胸往转向扭、骨盆滞后反扭），头先转已有（6) 的 lead），
+    //   原来只有头先转、躯干整块跟根节点转，像转台。幅度限 6°，坐姿/单次动作关
+    if (!far && stillBody > 0.05 && !(st.seatW > 0.01)) {
+      const twist = clamp(S.yawRate * 0.10, -6 * DEG, 6 * DEG) * stillBody;
+      if (Math.abs(twist) > 1e-4) {
+        if (chest) rotWorld(chest, UP, twist);
+        if (spine[0] && spine[0] !== chest) rotWorld(spine[0], UP, twist * 0.45);
+        rotWorld(hips, UP, -twist * 0.35);
+      }
     }
     // ---- 3b) 坐着：说话时上身往前探（句首重音再探一下）、听的时候微微前倾，隔几秒换一下坐姿（上身左右歪一点、前后靠一点）。
     //   站着时这些由换重心 / 手势负责；坐着时原来整个人除了点头一动不动
@@ -811,16 +825,37 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
           const handGate = (1 - clamp(A.w || 0, 0, 1)) * (S.busy === 'b' || S.busy === s.toLowerCase() ? 0 : 1);
           if (handGate <= 0.01) continue;
           const dir = s === 'L' ? 1 : -1;
-          rotWorld(A.up, _g, dir * swing * amp * handGate);
-          rotWorld(A.lo, _g, dir * S.gaitLag * amp * 0.45 * handGate);
+          // 四轮：左右摆臂不对称（真人没有镜像摆臂，右臂通常摆幅略小）+ 手臂摆到前面时肘自然多弯一点、
+          //   摆到后面时伸直——原来只有整臂前后摆，肘是死的，侧面看像钟摆
+          const asym = s === 'L' ? 1 : 0.86;
+          rotWorld(A.up, _g, dir * swing * amp * asym * handGate);
+          rotWorld(A.lo, _g, dir * S.gaitLag * amp * 0.45 * asym * handGate);
+          const fwdAmt = Math.max(0, -dir * swing);   // 这只手在身体前方时 >0
+          rotWorld(A.lo, _g, -fwdAmt * (5 + 4 * clamp(st.w.run || 0, 0, 1)) * DEG * S.gaitW * handGate);
+          // 腕部滞后：手腕比前臂晚半拍，摆动末端轻微甩腕
+          if (A.hd) rotWorld(A.hd, _g, dir * (S.gaitLag - swing) * amp * 0.9 * handGate - fwdAmt * 2.5 * DEG * S.gaitW * handGate);
         }
         // 重心：往着地脚那边挪 1 cm 级 + 骨盆微滚，脊椎反向一点（头不跟着歪）
         const cDiff = clamp((legs[0].contact || 0) - (legs[1].contact || 0), -1, 1);
         moveWorld(hips, _v2.copy(_l).multiplyScalar(-cDiff * 0.011 * hk * S.gaitW));
         rotWorld(hips, _f, cDiff * 1.1 * DEG * S.gaitW);
         if (spine[1]) rotWorld(spine[1], _f, -cDiff * 0.7 * DEG * S.gaitW);
-      }
+        // 四轮：肩胯反扭（骨盆随步态转、胸反向转，真人走路的标志，动捕重定向后幅度被吃掉大半）+
+        //   重心上下起伏（双支撑最低、单支撑最高，约 5 mm，腿 IK 已锁脚、由膝吸收）+ 速度前倾
+        rotWorld(hips, UP, swing * 3.0 * DEG * S.gaitW);
+        if (chest) {
+          rotWorld(chest, UP, -swing * 3.8 * DEG * S.gaitW);
+          rotWorld(chest, _f, cDiff * 1.0 * DEG * S.gaitW);
+          const lean = clamp((speed - 1.2) * 1.4, 0, 3.2) * DEG * S.gaitW;
+          if (lean > 0) rotWorld(chest, _g, -lean);   // _g 正转手往后 = 身子往后仰，前倾取负
+        }
+        moveWorld(hips, _v2.set(0, (1 - Math.abs(swing)) * 0.005 * hk * S.gaitW, 0));
+        S.gaitRoll = -cDiff * 1.3 * DEG * S.gaitW;   // 头部稳像：6) 里反向叠，视线不随骨盆滚
+      } else S.gaitRoll = 0;
     }
+
+    // ---- 4c) 四轮：手指/手腕生命层（定义在 hands 段的 fingerLife，运行时调用）
+    if (!far) fingerLife(dt, st, { idleW, seatedW: clamp((st.seatW || 0) * 2 - 1, 0, 1), speed });
 
     // ---- 5) 说话：手势按句子节奏触发，头随音节轻点
     const talking = S.t < S.talkUntil;
@@ -937,6 +972,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     }
     dPitch -= nod;
     dPitch += S.gaitPitch || 0;   // 4b) 步态头微动
+    dPitch += Math.sin(S.breath - 0.4) * 0.35 * DEG * idleW;   // 四轮：呼吸带头微俯仰（吸气微抬）
     const roll = S.roll.step(S.rollT, dt);
     if (Math.abs(dYaw) > 1e-4) {
       if (chest) rotWorld(chest, UP, dYaw * 0.18);
@@ -949,7 +985,8 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       if (neck) rotWorld(neck, ax, -dPitch * 0.4);
       rotWorld(head, ax, -dPitch * (neck ? 0.6 : 1));
     }
-    if (Math.abs(roll) > 1e-4) { head.getWorldQuaternion(_hq); _v2.copy(headFwdLocal).applyQuaternion(_hq); rotWorld(head, _v2, roll); }
+    const rollAll = roll + (S.gaitRoll || 0);   // 四轮：步态骨盆滚的反向稳像，头不跟着左右歪
+    if (Math.abs(rollAll) > 1e-4) { head.getWorldQuaternion(_hq); _v2.copy(headFwdLocal).applyQuaternion(_hq); rotWorld(head, _v2, rollAll); }
     // ---- 6b) 眼睛：有看向目标时两只眼各自对准目标（自然带出聚散），相对头限制在 ±30° / ±22°；再叠扫视
     //   默认关：眼球归面部那边（web/face-life.js / lipsync.js）管，两边都转眼骨会叠加。面部那边要用这一套就设 life.eyesOn = true
     if (eyes.length && api.eyesOn) {
@@ -1145,6 +1182,67 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       _cv.subVectors(_cb, _ca); _cx.crossVectors(_cv, _cn);
       if (_cx.lengthSq() < 1e-12) continue;
       rotWorld(b, _cx.normalize(), g * (f.thumb ? CURL_T[i] : CURL[i]) * DEG);
+    }
+  };
+  // ---- 四轮：手指/手腕生命层（post 的 4c 调用，在 reach 的 hands() 之前；reach 握合时本层按权重让位）
+  //   原来手指只有 reach 握合才动，其余时间完全跟动捕 clip（重定向后手指基本僵直张开，特写像假手）。
+  //   本层叠：放松蜷曲梯度（食指最直、小指最蜷）+ idle 微动/偶发屈伸波 + 走路摆臂滞后蜷曲 +
+  //   坐姿手搭腿的自然蜷 + 念力 overlay 时的爪形（食指伸直指向、中指半蜷、无名/小指深蜷、五指张开、高频微颤）。
+  //   蜷曲轴/手心法线复用 curl 的做法；张开绕手心法线转指根（符号按左右手镜像推导，见下）。
+  //   注意序章 lifeOverlay 还会在念力时叠 -0.06 rad/关节的伸直+颤（prologue.js，只读不改），
+  //   所以这里爪形蜷曲量已留余量，叠完是张开微蜷的蓄力手型，不是握拳也不是僵直。
+  const F_RELAX = { thumb: 0.20, index: 0.24, middle: 0.32, ring: 0.42, pinky: 0.52 };
+  const F_TK = { thumb: 0.34, index: 0.10, middle: 0.38, ring: 0.58, pinky: 0.72 };
+  const F_SPREAD = { thumb: 14, index: 10, middle: 3, ring: -5, pinky: -12 };   // 度，念力张开时指根外展
+  const fKind = name => /thumb/i.test(name) ? 'thumb' : /index/i.test(name) ? 'index' : /middle/i.test(name) ? 'middle' : /ring/i.test(name) ? 'ring' : 'pinky';
+  const fingerLife = (dt, st, ctx) => {
+    const ovW = clamp(st.ovW || 0, 0, 1);
+    // 手势/站姿 clip 本身带手指姿态（张开手掌比划）：本层按其权重收掉，别把手势的手指蜷回去
+    const gestGate = 1 - Math.max(gest.w || 0, stance.w || 0) * 0.85;
+    if (gestGate <= 0.03 && ovW <= 0.01) return;
+    const talkK = S.t < S.talkUntil ? 1 : 0;
+    for (const s of ['L', 'R']) {
+      const A = arms[s]; if (!A || !A.hd) continue;
+      const reachGate = 1 - clamp(A.w || 0, 0, 1) * 0.9;   // reach 握合在 hands() 里叠，本层让位
+      const gate = Math.max(gestGate * reachGate, ovW);
+      if (gate <= 0.03) continue;
+      const F = fingersOf(A); if (!F.nrm || !F.ch.length) continue;
+      A.hd.getWorldQuaternion(_cq); _cn.copy(F.nrm).applyQuaternion(_cq);   // 手心法线（世界，朝掌外）
+      const dir = s === 'L' ? 1 : -1;
+      F.ch.forEach((f, fi) => {
+        const kind = fKind(f.chain[0].name);
+        // 基础蜷曲量：放松梯度，坐姿略深、走路随摆臂滞后加深、说话时手指跟着节奏轻蜷
+        let g = F_RELAX[kind]
+          + ctx.seatedW * 0.14
+          + Math.max(0, dir * (S.gaitLag || 0)) * 0.10 * (S.gaitW || 0)
+          + talkK * (0.04 + 0.04 * Math.sin(S.t * 3.1 + fi * 1.3));
+        // idle 微动：每根手指独立慢漂移 + 约 20 s 一次从食指到小指的屈伸波（无意识小动作）
+        const wave = Math.max(0, Math.sin(S.t * 0.31 + fi * 0.9)) ** 6 * 0.16 * ctx.idleW;
+        g += (Math.sin(S.t * 0.63 + fi * 1.71 + (s === 'L' ? 0 : 2.4)) * 0.045 + wave) * ctx.idleW;
+        // 念力爪形：按 ovW 混到 F_TK，再加高频微颤（蓄力发抖）
+        if (ovW > 0.01) g = g * (1 - ovW) + F_TK[kind] * ovW + Math.sin(S.t * 23 + fi * 1.7) * 0.022 * ovW;
+        g = clamp(g, -0.05, 0.95) * gate;
+        // 张开：绕手心法线转指根。掌外法线 n、指方向 f 时正转把指尖带向拇指侧（右手），左手镜像取负
+        if (ovW > 0.01 && f.chain[0]) {
+          const spread = F_SPREAD[kind] * DEG * ovW * (s === 'R' ? 1 : -1)
+            + Math.sin(S.t * 19 + fi * 2.1) * 0.6 * DEG * ovW;
+          rotWorld(f.chain[0], _cn, spread);
+        }
+        for (let i = 0; i < f.chain.length; i++) {
+          const b = f.chain[i], nx = f.chain[i + 1] || b.children.find(x => x.isBone);
+          if (!nx) continue;
+          b.getWorldPosition(_ca); nx.getWorldPosition(_cb);
+          _cv.subVectors(_cb, _ca); _cx.crossVectors(_cv, _cn);
+          if (_cx.lengthSq() < 1e-12) continue;
+          // 关节梯度：指根蜷得少、中节最多、末节次之（CURL 已含此梯度）；拇指单独小角度
+          rotWorld(b, _cx.normalize(), g * (f.thumb ? CURL_T[i] : CURL[i]) * DEG);
+        }
+      });
+      // 腕：念力时手腕微屈蓄力（指尖朝目标压），idle 带呼吸级微动；走路腕滞后已在 4b 叠
+      if (ovW > 0.01 || ctx.idleW > 0.5) {
+        _g.crossVectors(UP, S.fw || _f).normalize();
+        rotWorld(A.hd, _g, (ovW * 6 + Math.sin(S.breath + (s === 'L' ? 0 : 0.5)) * 1.2 * ctx.idleW) * DEG * gate);
+      }
     }
   };
   api.hands = dt => {

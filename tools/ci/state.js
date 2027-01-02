@@ -23,6 +23,8 @@ const SNAP_EXPR = `(() => { const P = window.__pro; if (!P || !P.cast || !P.W) r
   return { phase: P.phase, cp: P.cp, canMove: !!P.canMove, inCine: !!P.inCine, sus: r2(P.sus || 0),
     caught: !!P.caught, t: r3(P.t || 0), fps: P.fps ? r2(P.fps) : null, epoch: P.epoch,
     pos: pos(P.cast.eleven), yaw: window.__game ? r2(window.__game.state.yaw) : null,
+    pitch: window.__game ? r2(window.__game.state.pitch) : null,
+    cam: window.__game ? window.__game.camera.position.toArray().map(r2) : null,
     tk: { allowed: !!TK.allowed, holding: !!TK.holding, charge: r2(TK.charge || 0), strain: r2(TK.strain || 0),
       cand: TK.cand ? TK.cand.id : null, fatigue: r2(TK.fatigue || 0) },
     W: { sliderX: r3(W.sliderX), sliderV: r2(W.sliderV), cartZ: r2(W.cartZ), cartV: r2(W.cartV), cartHit: !!W.cartHit,
@@ -55,7 +57,10 @@ function makeHelpers(T, opts = {}) {
     }
     return s;
   }
-  const summary = s => s ? { phase: s.phase, cp: s.cp, pos: s.pos, canMove: s.canMove, inCine: s.inCine,
+  // yaw/pitch/cam 一并记：瞄准失败时要分清是准星角度、相机塌陷（camCur 被叶丛/墙逼近
+  // 后 camLift 改向，实际朝向≠yaw/pitch）还是判定问题，只记 pos/cand 分不出来。
+  const summary = s => s ? { phase: s.phase, cp: s.cp, pos: s.pos, yaw: s.yaw, pitch: s.pitch, cam: s.cam,
+    canMove: s.canMove, inCine: s.inCine,
     sus: s.sus, caught: s.caught, t: s.t, fps: s.fps, tk: s.tk, W: s.W } : null;
 
   // 核心等待：pred(snap) 为真即成功；预算以游戏秒计，墙钟上限按实测速率动态算。
@@ -105,7 +110,9 @@ function makeHelpers(T, opts = {}) {
       if (s && startT === null) startT = s.t;
       if (s && expect && s.tk.cand === expect) return { ok: true, s, cand: s.tk.cand };
       const ge = s && startT !== null ? s.t - startT : 0;
-      if (dead() || (s && ge >= game) || Date.now() - startWall > Math.max(60000, game / rate * 2200)) {
+      // o.wallCap：站位型瞄准（网片）瞄不中是站位/相机状态问题，同站位多等无用，
+      // 调用方给小墙钟上限、换站位重试，别在同一姿势烧满默认上限。
+      if (dead() || (s && ge >= game) || Date.now() - startWall > (o.wallCap ?? Math.max(60000, game / rate * 2200))) {
         const rec = { label, expect, cand: s && s.tk.cand, gameElapsed: +ge.toFixed(2), state: summary(s) };
         if (o.expectNote !== false) T.note(ge >= game ? { bug: `${label}: 瞄了 ${game} 游戏秒候选仍不是 ${expect}`, ...rec }
           : { slow: `${label}: 墙钟超时候选仍不是 ${expect}`, ...rec });

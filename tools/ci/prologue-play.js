@@ -184,11 +184,26 @@ module.exports = async T => {
           await mustWalk(15.0, 20.0, { run: true });
           await mustWalk(18.0, 27.8, { run: true });
           await keyShot('00F 围栏网片');
+          // 网片瞄准站位（after3c full/outside 实测卡死）：站在 z≈27.6 时若相机被身后
+          // 叶丛逼近塌陷（camCur→0.45、camLift≈0.9），updateCamera 的 camLift 分支把
+          // 实际朝向 slerp 到「人前方 0.67m、y≈0.7」的俯看点，准星与网片点 (18,0.5,30)
+          // 夹角 ≈0.40 rad > cone 0.22，aimAt 怎么设 yaw/pitch 都进不了候选；同站位
+          // 重试是确定性失败（3 次各烧 ~117s 墙钟、cand 全 null）。corridor/trial/
+          // skipcine 相机没塌陷、到达即 cand=flap。解法是换站位不是等：贴近网片站
+          // (18,29.1)，网片点落到俯看射线附近，塌陷/正常相机夹角都 <0.12（数值验算
+          // camCur 0.45–2.9 全过）；flapSolid 在 z=29.94，站 29.1 不撞、latch 前
+          // 钻网触发（z>29）也不会提前（phaseFence 先等 flapLatched）。
+          const flapStances = [[18, 27.8], [18, 29.1], [17.4, 29.15], [18.6, 29.15]];
           let latched = false;
-          for (let tries = 1; tries <= 3 && !latched; tries++) {
+          for (let tries = 1; tries <= flapStances.length && !latched; tries++) {
             if ((await snap()).W.flapLatched) { latched = true; break; }
+            if (tries > 1) {
+              const [sx, sz] = flapStances[tries - 1];
+              const res = await walkTo(sx, sz, { tol: 0.25 });
+              note({ flapStance: [sx, sz], res, state: H.summary(await snap()) });
+            }
             const aimF = await aimAt(x => [18, 0.5, (x.fenceZ ?? 30) + Math.sin(x.W.flap) * 0.6], 'flap',
-              { label: '00F 瞄网片' });
+              { label: '00F 瞄网片', game: 1.4, wallCap: 50000 });
             if (!aimF.ok) { note({ flapTry: tries, aimFail: aimF.cand }); continue; }
             // 按住顶到 flap>0.78 自动 latch（onHold: flap += dt*(0.5+charge)）
             const hold = await pressHold({ label: '00F 顶网片', expectCand: 'flap', game: 4,
@@ -198,7 +213,7 @@ module.exports = async T => {
             note({ flapTry: tries, flap: hold.s && hold.s.W.flap, latched });
             if (!latched) await waitState('00F 网片落回', x => x && x.W.flap < 0.1, { game: 4, expect: false });
           }
-          if (!latched) throw new Abort('00F 网片 3 次未 latch');
+          if (!latched) throw new Abort(`00F 网片 ${flapStances.length} 个站位未 latch`);
           await keyShot('00F 网片latch');
           // 走到网前触发钻网过场（z>fenceZ-1 且 |x-18|<1.1），过场中拍钻网，再等 00G
           let crawlShot = false;
@@ -226,8 +241,19 @@ module.exports = async T => {
       must(await waitPhase('00G', 20), '00G 到达');
       await keyShot('00G 网外');
       let slopeShot = false;
-      await mustWalk(18.6, 36, { run: true, stopWhen: s => s.phase === '00H',
-        onPoll: async s => { if (s && !slopeShot && s.pos && s.pos[2] >= 34.5) { slopeShot = true; await keyShot('00G 跑下树坡', s); } } });
+      // 00G→00H 触发是 eleven.pos.z > 36（phaseRun 的 until）。旧脚本 walkTo 目标
+      // 正好压在触发线上 (18.6,36)、tol 默认 0.35：corridor/trial 到达判定在
+      // z=35.71 就停、松键后只漂到 35.90，差 0.1m 没过线，随后 waitPhase 原地
+      // 等满 15 游戏秒报 stuck（after3c 实测）；slope 到达 z=35.84、漂移过线才过。
+      // 目标改到线外 36.9（tol 0.35 到达时 z≥36.55 必已过线），stopWhen 00H
+      // 提前停；万一仍没触发再往下走一截重试，不原地干等。
+      for (let k = 0; k < 3; k++) {
+        await mustWalk(18.6, 36.9 + k * 0.9, { run: true, stopWhen: s => s.phase === '00H',
+          onPoll: async s => { if (s && !slopeShot && s.pos && s.pos[2] >= 34.5) { slopeShot = true; await keyShot('00G 跑下树坡', s); } } });
+        const s = await snap();
+        if (s && s.phase === '00H') break;
+        note({ slopeRetry: k, phase: s && s.phase, pos: s && s.pos });
+      }
       if (!slopeShot) await keyShot('00G 跑下树坡');
       // z>36 进 00H 公路伏击：不掀翻 4 辆车走不到涵洞（旧脚本在这里 walkTo 卡死级联）。
       mark('00H 掀车 · 涵洞');

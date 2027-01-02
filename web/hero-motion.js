@@ -846,6 +846,10 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   let stopArmed = false, stopPhase = null, stopRateScale = 1;
   // 路人不能所有人同一拍晃：待机和步态从随机相位开始
   if (opts.randomPhase) { acts.idle.time = Math.random() * R.idle.dur; phase = Math.random(); }
+  // 四轮：待机去同步——每人 idle 播放速率差 ±7%、起始相位随机（主角也一样，开场坐姿由 sit 权重盖住，
+  //   看不见跳变）。原来五个人同 clip 同相位同速率，序章里呼吸/晃动整齐划一像合唱团
+  acts.idle.time = Math.random() * R.idle.dur;
+  acts.idle.timeScale = 0.93 + Math.random() * 0.14;
   // 程序化层：锁脚 IK / 倾斜 / 呼吸换重心 / 看向 / 说话手势（motion-life.js）
   let life = null;
   try {
@@ -1121,7 +1125,9 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
         else phase = startFoot ? 0.5 : 0.0;
         startFoot = !startFoot;
       }
-      const loco = smooth(0.15, 0.9, s);
+      // 四轮：慢走混合区间收窄（0.9→0.75 m/s 就全走路权重）。序章押送/跟随速度常在 0.6–1.0，
+      //   原来一半 idle 一半 walk，脚步拖泥带水；锁脚 IK 负责贴地，权重给满步态才读得出来
+      const loco = smooth(0.12, 0.75, s);
       const r = smooth(2.2, 4.4, s);
       // 幀率無關指數平滑：k = 1 - exp(-dt / tau)（原 k = min(1, dt*9) 隨幀率變化，連續極限 tau = 1/9 ≈ 0.11s）
       // LOCO_TAU = 0.11s：站 ↔ 走（運動總權重 walk+run）平滑時間常數，等效原手感
@@ -1213,6 +1219,9 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       if (ovId && ovW > 0.002) {
         const bs = ovBones[ovId];
         for (let i = 0; i < bs.length; i++) (ovSaved[i] || (ovSaved[i] = new THREE.Quaternion())).copy(bs[i].quaternion);
+        // 四轮：念力蓄力时 overlay clip 慢放（权重越高越慢，0.55 倍）——手臂在用力顶住无形阻力，
+        //   不是原速循环摆动；淡入淡出阶段恢复常速，进出不拖沓
+        if (ovActs[ovId]) ovActs[ovId].timeScale = ovId === 'tk_hold' ? 1 - 0.45 * ovW : 1;
         ovMixer.update(dt);
         if (ovW < 0.999) for (let i = 0; i < bs.length; i++) bs[i].quaternion.slerpQuaternions(ovSaved[i], bs[i].quaternion.clone(), ovW);
       } else if (ovId && ovTarget === 0) { ovStop(ovId); ovId = null; ovW = 0; }
